@@ -1,405 +1,479 @@
-```html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Школьная погоня: Тимофей и Кобилджон</title>
+    <title>Школьная Сага & Приключения в Коттедже</title>
     <style>
-        :root {
-            --bg-gradient: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-            --card-bg: #1e293b;
-            --card-border: rgba(255, 255, 255, 0.12);
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --accent: #38bdf8;
-            --accent-hover: #0ea5e9;
-            --danger: #ef4444;
-            --warning: #f59e0b;
-        }
-
         * {
             box-sizing: border-box;
+            user-select: none;
             margin: 0;
             padding: 0;
         }
-
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: var(--bg-gradient);
-            color: var(--text-main);
-            min-height: 100vh;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #0f0f1b 100%);
+            color: #ecf0f1;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 16px;
+            min-height: 100vh;
+            overflow-x: hidden;
+            padding: 10px;
         }
-
-        .app-container {
-            width: 100%;
-            max-width: 860px;
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 16px;
-            padding: 20px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-        }
-
-        .header {
+        #game-wrapper {
+            position: relative;
+            background: #000;
+            border: 4px solid #f39c12;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 20px rgba(243, 156, 18, 0.4);
+            overflow: hidden;
             display: flex;
-            flex-wrap: wrap;
+            flex-direction: column;
             align-items: center;
+        }
+        canvas {
+            display: block;
+            background: #111;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+        }
+        /* Панель управления */
+        #ui-bar {
+            width: 100%;
+            background: #1e272e;
+            padding: 10px 15px;
+            display: flex;
             justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 16px;
-        }
-
-        .title-group h1 {
-            font-size: 1.25rem;
-            font-weight: 700;
-            letter-spacing: -0.01em;
-            color: var(--text-main);
-        }
-
-        .title-group p {
-            font-size: 0.875rem;
-            color: var(--text-muted);
-            margin-top: 2px;
-        }
-
-        .stats-bar {
-            display: flex;
-            gap: 10px;
+            align-items: center;
+            border-top: 2px solid #34495e;
             flex-wrap: wrap;
+            gap: 10px;
         }
-
-        .stat-pill {
-            background: rgba(15, 23, 42, 0.7);
-            border: 1px solid var(--card-border);
-            border-radius: 999px;
-            padding: 6px 14px;
-            font-size: 0.8125rem;
-            font-weight: 600;
-            color: var(--text-main);
-            display: flex;
+        .btn {
+            background: linear-gradient(135deg, #e67e22, #d35400);
+            color: #fff;
+            border: none;
+            padding: 10px 18px;
+            font-size: 15px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: all 0.15s ease;
+            outline: none;
+            display: inline-flex;
             align-items: center;
             gap: 6px;
         }
-
-        .stat-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--danger);
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(230, 126, 34, 0.4);
+            background: linear-gradient(135deg, #f39c12, #e67e22);
         }
-
-        .stat-dot.gold {
-            background: var(--warning);
+        .btn:active {
+            transform: translateY(1px);
         }
-
-        .canvas-wrapper {
-            position: relative;
-            width: 100%;
-            border-radius: 12px;
-            overflow: hidden;
-            border: 2px solid rgba(255, 255, 255, 0.1);
-            background: #e2e8f0;
+        .btn-blue {
+            background: linear-gradient(135deg, #2980b9, #1f618d);
         }
-
-        canvas {
-            display: block;
-            width: 100%;
-            height: auto;
-            aspect-ratio: 800 / 420;
+        .btn-blue:hover {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            box-shadow: 0 6px 14px rgba(52, 152, 219, 0.4);
         }
-
-        .controls {
+        .btn-pink {
+            background: linear-gradient(135deg, #e84393, #d63031);
+            animation: pulse-pink 1.5s infinite;
+        }
+        @keyframes pulse-pink {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+        /* Главное меню Overlay */
+        #menu-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 960px;
+            height: 540px;
+            background: rgba(10, 15, 25, 0.94);
             display: flex;
-            flex-wrap: wrap;
+            flex-direction: column;
+            justify-content: center;
             align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin-top: 16px;
+            z-index: 100;
+            backdrop-filter: blur(5px);
         }
-
-        .btn-group {
+        #menu-overlay h1 {
+            font-size: 42px;
+            color: #ffdd59;
+            text-shadow: 0 4px 15px rgba(255, 221, 89, 0.6);
+            margin-bottom: 12px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        #menu-overlay p {
+            font-size: 17px;
+            color: #bdc3c7;
+            margin-bottom: 35px;
+            max-width: 650px;
+            text-align: center;
+            line-height: 1.5;
+        }
+        .menu-buttons {
             display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
+            gap: 20px;
+            flex-direction: row;
         }
-
-        button {
-            appearance: none;
-            border: 1px solid var(--card-border);
-            background: #334155;
-            color: var(--text-main);
-            font-family: inherit;
-            font-size: 0.875rem;
-            font-weight: 600;
-            padding: 9px 16px;
-            border-radius: 10px;
+        .menu-card {
+            background: #2c3e50;
+            padding: 25px;
+            border-radius: 12px;
+            border: 2px solid #34495e;
+            text-align: center;
+            width: 320px;
             cursor: pointer;
-            transition: background 0.18s ease, transform 0.1s ease, border-color 0.18s ease;
+            transition: all 0.25s ease;
         }
-
-        button:hover {
-            background: #475569;
+        .menu-card:hover {
+            border-color: #f39c12;
+            transform: translateY(-6px);
+            box-shadow: 0 10px 25px rgba(243, 156, 18, 0.35);
         }
-
-        button:active {
-            transform: scale(0.97);
+        .menu-card h2 {
+            font-size: 22px;
+            color: #f1c40f;
+            margin-bottom: 10px;
         }
-
-        button.primary {
-            background: var(--accent);
-            color: #0f172a;
-            border-color: transparent;
+        .menu-card p {
+            font-size: 14px;
+            color: #ecf0f1;
+            margin-bottom: 15px;
         }
-
-        button.primary:hover {
-            background: var(--accent-hover);
-        }
-
-        button.danger {
-            background: rgba(239, 68, 68, 0.18);
-            border-color: rgba(239, 68, 68, 0.45);
-            color: #fecaca;
-        }
-
-        button.danger:hover {
-            background: rgba(239, 68, 68, 0.3);
-        }
-
-        .hint {
-            font-size: 0.8125rem;
-            color: var(--text-muted);
-        }
-
-        @media (max-width: 600px) {
-            .app-container {
-                padding: 14px;
-            }
-            .title-group h1 {
-                font-size: 1.05rem;
-            }
-            button {
-                padding: 8px 12px;
-                font-size: 0.8125rem;
-            }
+        #status-hud {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ffdd59;
+            background: rgba(0,0,0,0.5);
+            padding: 6px 14px;
+            border-radius: 6px;
+            border-left: 3px solid #f39c12;
         }
     </style>
 </head>
 <body>
-    <div class="app-container">
-        <div class="header">
-            <div class="title-group">
-                <h1>Школьная погоня: Тимофей и Кобилджон</h1>
-                <p>Серебряный игрушечный меч, рюкзак с томатным соком и крик «ГОЛДА!»</p>
-            </div>
-            <div class="stats-bar">
-                <div class="stat-pill">
-                    <span class="stat-dot"></span>
-                    <span>Луж сока: <strong id="puddleCount">0</strong></span>
+
+    <div id="game-wrapper">
+        <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+        <!-- Главное меню выбора -->
+        <div id="menu-overlay">
+            <h1>Игровой Портал</h1>
+            <p>Выберите приключение: Классическая школьная погоня за томатным соком или Эпическая Сага из 3 глав (Баня, Коттедж и Школа)!</p>
+            <div class="menu-buttons">
+                <div class="menu-card" onclick="selectGame(1)">
+                    <h2>⚔️ Игра 1: Школа</h2>
+                    <p>Тимофей с серебряным мечом гонится за Кобилджоном. Томатный сок, крики «ГОЛДА!» и эпичные падения.</p>
+                    <button class="btn btn-blue" style="width:100%">Играть в Школу</button>
                 </div>
-                <div class="stat-pill">
-                    <span class="stat-dot gold"></span>
-                    <span>Статус: <strong id="statusText">Погоня</strong></span>
+                <div class="menu-card" onclick="selectGame(2)">
+                    <h2>🛁 Игра 2: Сага (3 Главы)</h2>
+                    <p>Баня с вениками, Кабиныч (200 кг) на черном Паджеро, бассейн у коттеджа, пышная Пантера и танцы!</p>
+                    <button class="btn" style="width:100%">Запустить Сагу</button>
                 </div>
             </div>
         </div>
 
-        <div class="canvas-wrapper">
-            <canvas id="sceneCanvas" width="800" height="420"></canvas>
-        </div>
-
-        <div class="controls">
-            <div class="btn-group">
-                <button id="togglePlayBtn" class="primary" type="button">Пауза</button>
-                <button id="resetBtn" type="button">Начать заново</button>
-                <button id="fallBtn" class="danger" type="button">Уронить Кобилджона</button>
-                <button id="soundBtn" type="button">Звук: выкл</button>
-            </div>
-            <span class="hint">Кликните по сцене, чтобы добавить брызги томатного сока</span>
+        <!-- Нижняя панель действий -->
+        <div id="ui-bar">
+            <button class="btn btn-blue" onclick="returnToMenu()">🏠 Главное меню</button>
+            <div id="status-hud">Готово к запуску</div>
+            <div id="dynamic-controls"></div>
         </div>
     </div>
 
     <script>
-        const canvas = document.getElementById('sceneCanvas');
-        const ctx = canvas.getContext('2d');
-
-        const puddleCountEl = document.getElementById('puddleCount');
-        const statusTextEl = document.getElementById('statusText');
-        const togglePlayBtn = document.getElementById('togglePlayBtn');
-        const resetBtn = document.getElementById('resetBtn');
-        const fallBtn = document.getElementById('fallBtn');
-        const soundBtn = document.getElementById('soundBtn');
-
-        // Безопасный fallback для roundRect на случай старых движков
+        // --- Полифилл roundRect для старых браузеров ---
         if (!CanvasRenderingContext2D.prototype.roundRect) {
-            CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
-                const radius = typeof r === 'number' ? r : 0;
-                this.moveTo(x + radius, y);
-                this.lineTo(x + w - radius, y);
-                this.quadraticCurveTo(x + w, y, x + w, y + radius);
-                this.lineTo(x + w, y + h - radius);
-                this.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-                this.lineTo(x + radius, y + h);
-                this.quadraticCurveTo(x, y + h, x, y + h - radius);
-                this.lineTo(x, y + radius);
-                this.quadraticCurveTo(x, y, x + radius, y);
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+                if (typeof r === 'undefined') r = 0;
+                if (typeof r === 'number') r = {tl: r, tr: r, br: r, bl: r};
+                this.beginPath();
+                this.moveTo(x + r.tl, y);
+                this.lineTo(x + w - r.tr, y);
+                this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+                this.lineTo(x + w, y + h - r.br);
+                this.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+                this.lineTo(x + r.bl, y + h);
+                this.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+                this.lineTo(x, y + r.tl);
+                this.quadraticCurveTo(x, y, x + r.tl, y);
+                this.closePath();
                 return this;
             };
         }
 
-        // Состояние игры/анимации
-        const FLOOR_Y = 360;
-        let isRunning = true;
-        let soundEnabled = false;
-        let audioCtx = null;
-        let animationId = null;
+        // --- Инициализация холста ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const hud = document.getElementById('status-hud');
+        const dynamicControls = document.getElementById('dynamic-controls');
+        const menuOverlay = document.getElementById('menu-overlay');
 
-        let tim = {};
-        let kob = {};
+        // --- ЗВУКОВОЙ ДВИЖОК (Web Audio API + SpeechSynthesis) ---
+        let audioCtx = null;
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        // Синтез речи (Озвучка реальными голосами)
+        function speakVoice(text, pitch = 1.0, rate = 1.1) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel(); // Сброс очереди
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'ru-RU';
+            u.pitch = pitch;
+            u.rate = rate;
+            u.volume = 1.0;
+            window.speechSynthesis.speak(u);
+        }
+
+        // Синтезированные процедурные звуки
+        function playSfx(type) {
+            const ac = getAudioContext();
+            if (!ac) return;
+
+            const t = ac.currentTime;
+
+            if (type === 'slap') { // Шлепок банного веника
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                const filter = ac.createBiquadFilter();
+
+                // Шум для листвы
+                const bufferSize = ac.sampleRate * 0.12;
+                const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+                const noise = ac.createBufferSource();
+                noise.buffer = buffer;
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(800, t);
+                filter.frequency.linearRampToValueAtTime(120, t + 0.1);
+
+                gain.gain.setValueAtTime(0.9, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ac.destination);
+                noise.start(t);
+
+            } else if (type === 'engine') { // Рык мотора Pajero
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(65, t);
+                osc.frequency.linearRampToValueAtTime(110, t + 0.3);
+                gain.gain.setValueAtTime(0.25, t);
+                gain.gain.linearRampToValueAtTime(0.01, t + 0.4);
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start(t);
+                osc.stop(t + 0.4);
+
+            } else if (type === 'spring') { // Скрип кожаной кровати
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(240, t);
+                osc.frequency.exponentialRampToValueAtTime(540, t + 0.08);
+                osc.frequency.exponentialRampToValueAtTime(180, t + 0.2);
+                gain.gain.setValueAtTime(0.4, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.25);
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start(t);
+                osc.stop(t + 0.25);
+
+            } else if (type === 'sword') { // Взмах меча
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(600, t);
+                osc.frequency.exponentialRampToValueAtTime(200, t + 0.15);
+                gain.gain.setValueAtTime(0.2, t);
+                gain.gain.linearRampToValueAtTime(0.01, t + 0.15);
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start(t);
+                osc.stop(t + 0.15);
+
+            } else if (type === 'hug') { // Радостный аккорд объятий
+                [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                    const o = ac.createOscillator();
+                    const g = ac.createGain();
+                    o.frequency.value = freq;
+                    g.gain.setValueAtTime(0.15, t + idx * 0.05);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.5 + idx * 0.05);
+                    o.connect(g);
+                    g.connect(ac.destination);
+                    o.start(t + idx * 0.05);
+                    o.stop(t + 0.6);
+                });
+            }
+        }
+
+        // ==========================================
+        //  ПЕРЕМЕННЫЕ И ОБЩЕЕ СОСТОЯНИЕ
+        // ==========================================
+        let currentGame = 0; // 0 = Меню, 1 = Игра 1, 2 = Игра 2
+        let animId = null;
+
+        // Переменные для ИГРЫ 1 (Школа)
+        let tim = { x: 180, y: 340, speed: 4.6, frame: 0, swing: 0 };
+        let kob = { x: 380, y: 340, speed: 4.4, frame: 0, fallen: false, fallAngle: 0 };
         let juiceDrops = [];
         let juicePuddles = [];
         let shoutTimer = 0;
-        let hitFrames = 0;
 
-        function initState() {
-            tim = {
-                x: 60,
-                y: 315,
-                speed: 3.1,
-                frame: 0,
-                swing: 0
-            };
-            kob = {
-                x: 230,
-                y: 315,
-                speed: 2.1,
-                frame: 0,
-                fallen: false,
-                fallAngle: 0
-            };
+        // Переменные для ИГРЫ 2 (Сюжетная Сага)
+        let sagaChapter = 1; // 1: Баня, 2: Паджеро-1, 3: Коттедж и Бассейн, 4: Кровать, 5: Паджеро-2, 6: Школьный финал
+        let sagaTimer = 0;
+        let broomAngle = 0;
+        let steamParticles = [];
+        let bedJumpY = 0;
+        let bedJumpDir = 1;
+        let isHuggingPanther = false;
+        let hugTimer = 0;
+        let shoutSpeechDelay = 0;
+
+        // ==========================================
+        //  ОТРИСОВКА И ЛОГИКА: ИГРА 1 (ШКОЛА)
+        // ==========================================
+
+        function resetGame1() {
+            tim = { x: 140, y: 340, speed: 4.6, frame: 0, swing: 0 };
+            kob = { x: 360, y: 340, speed: 4.4, frame: 0, fallen: false, fallAngle: 0 };
             juiceDrops = [];
             juicePuddles = [];
             shoutTimer = 0;
-            hitFrames = 0;
-            updateHud();
+            hud.textContent = "Школьный этаж: Тимофей догоняет Кобилджоона!";
+            dynamicControls.innerHTML = `
+                <button class="btn" onclick="tripKobildzhon()">💥 Подножка Кобилджону</button>
+                <button class="btn btn-blue" onclick="resetGame1()">🔄 Перезапуск</button>
+            `;
         }
 
-        function updateHud() {
-            puddleCountEl.textContent = String(juicePuddles.length);
+        function tripKobildzhon() {
+            kob.fallen = !kob.fallen;
             if (kob.fallen) {
-                statusTextEl.textContent = 'Кобилджон упал!';
-            } else if (shoutTimer > 0) {
-                statusTextEl.textContent = 'ГОЛДА!';
-            } else {
-                statusTextEl.textContent = 'Погоня';
+                kob.fallAngle = 0.1;
+                shoutTimer = 50;
+                speakVoice("ГОЛДА! ГОЛДА!", 1.2, 1.4);
+                spawnTomatoJuice(kob.x, kob.y + 20);
             }
         }
 
-        function playSplashSound() {
-            if (!soundEnabled) return;
-            try {
-                if (!audioCtx) {
-                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                    if (!AudioContextClass) return;
-                    audioCtx = new AudioContextClass();
-                }
-                if (audioCtx.state === 'suspended') {
-                    audioCtx.resume();
-                }
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(320 + Math.random() * 140, audioCtx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.09);
-                gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.09);
-            } catch (_) {
-                // Игнорируем ограничения аудио в песочнице
-            }
-        }
-
-        // Отрисовка школьного коридора
+        // Школьный фон высокого качества
         function drawSchoolBackground() {
-            // Верхняя часть стены
-            ctx.fillStyle = '#f5f0e6';
-            ctx.fillRect(0, 0, canvas.width, 230);
+            // Стена коридора (бежево-бирюзовый школьный колорит)
+            let wallGrad = ctx.createLinearGradient(0, 0, 0, 360);
+            wallGrad.addColorStop(0, '#74b9ff');
+            wallGrad.addColorStop(0.7, '#dfe6e9');
+            wallGrad.addColorStop(1, '#b2bec3');
+            ctx.fillStyle = wallGrad;
+            ctx.fillRect(0, 0, canvas.width, 360);
 
-            // Нижняя панель стены (школьная окраска)
-            ctx.fillStyle = '#a8d5ba';
-            ctx.fillRect(0, 230, canvas.width, FLOOR_Y - 230);
+            // Плинтус
+            ctx.fillStyle = '#636e72';
+            ctx.fillRect(0, 355, canvas.width, 10);
 
-            // Разделительная полоса на стене
-            ctx.fillStyle = '#7fb696';
-            ctx.fillRect(0, 226, canvas.width, 6);
+            // Пол (глянцевая школьная плитка с отражениями)
+            let floorGrad = ctx.createLinearGradient(0, 365, 0, canvas.height);
+            floorGrad.addColorStop(0, '#b33922');
+            floorGrad.addColorStop(1, '#68180c');
+            ctx.fillStyle = floorGrad;
+            ctx.fillRect(0, 365, canvas.width, canvas.height - 365);
 
-            // Окна в коридоре
-            const windowPositions = [90, 340, 590];
-            for (const wx of windowPositions) {
-                ctx.fillStyle = '#bae6fd';
-                ctx.fillRect(wx, 50, 120, 110);
-                ctx.strokeStyle = '#94a3b8';
-                ctx.lineWidth = 5;
-                ctx.strokeRect(wx, 50, 120, 110);
-
-                // Переплёт окна
+            // Плиточная сетка
+            ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += 60) {
                 ctx.beginPath();
-                ctx.moveTo(wx + 60, 50);
-                ctx.lineTo(wx + 60, 160);
-                ctx.moveTo(wx, 105);
-                ctx.lineTo(wx + 120, 105);
+                ctx.moveTo(i, 365);
+                ctx.lineTo(i - 40, canvas.height);
                 ctx.stroke();
             }
 
-            // Школьные шкафчики у стены
-            for (let i = 0; i < 4; i++) {
-                const lx = 225 + i * 26;
-                ctx.fillStyle = '#64748b';
-                ctx.fillRect(lx, 210, 24, 150);
-                ctx.strokeStyle = '#475569';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(lx, 210, 24, 150);
-                ctx.fillStyle = '#cbd5e1';
-                ctx.fillRect(lx + 18, 280, 3, 12);
+            // Школьные шкафчики на фоне
+            for (let i = 40; i < canvas.width; i += 180) {
+                ctx.fillStyle = '#2980b9';
+                ctx.fillRect(i, 110, 80, 245);
+                ctx.fillStyle = '#3498db';
+                ctx.fillRect(i + 5, 115, 70, 235);
+                // Вентиляционные прорези
+                ctx.fillStyle = '#1c638d';
+                for (let j = 0; j < 4; j++) {
+                    ctx.fillRect(i + 20, 130 + j * 8, 40, 3);
+                }
+                // Ручка замка
+                ctx.fillStyle = '#f1c40f';
+                ctx.fillRect(i + 65, 230, 4, 15);
             }
 
-            // Пол коридора
-            ctx.fillStyle = '#d6c3a5';
-            ctx.fillRect(0, FLOOR_Y, canvas.width, canvas.height - FLOOR_Y);
+            // Окно с солнечным светом
+            ctx.fillStyle = '#dfe6e9';
+            ctx.fillRect(440, 60, 150, 180);
+            ctx.fillStyle = '#81ecec';
+            ctx.fillRect(445, 65, 140, 170);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(510, 65, 8, 170);
+            ctx.fillRect(445, 140, 140, 8);
 
-            // Плинтус
-            ctx.fillStyle = '#8b6f47';
-            ctx.fillRect(0, FLOOR_Y - 6, canvas.width, 6);
+            // Табличка кабинета
+            ctx.fillStyle = '#2d3436';
+            ctx.fillRect(720, 120, 80, 35);
+            ctx.fillStyle = '#f5cd79';
+            ctx.font = 'bold 12px Arial';
+            ctx.fillText('КАБ. 204', 730, 142);
 
-            // Линии плитки на полу
-            ctx.strokeStyle = 'rgba(139, 111, 71, 0.25)';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            for (let x = 0; x <= canvas.width; x += 80) {
-                ctx.moveTo(x, FLOOR_Y);
-                ctx.lineTo(x - 30, canvas.height);
+            // Потолочные лампы
+            for (let i = 80; i < canvas.width; i += 220) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(i, 0, 70, 14);
+                ctx.fillStyle = 'rgba(255, 255, 200, 0.15)';
+                ctx.beginPath();
+                ctx.moveTo(i, 14);
+                ctx.lineTo(i - 30, 150);
+                ctx.lineTo(i + 100, 150);
+                ctx.lineTo(i + 70, 14);
+                ctx.fill();
             }
-            ctx.stroke();
         }
 
-        // Отрисовка Тимофея с игрушечным серебряным мечом
+        // ПОЛНАЯ исправленная функция Тимофея
         function drawTimofey() {
             ctx.save();
             ctx.translate(tim.x, tim.y);
 
-            let isStopped = kob.fallen && Math.abs((kob.x - 15) - (tim.x + 50)) < 35 && Math.abs(kob.x - tim.x) < 90;
-            let legOffset = isStopped ? 0 : Math.sin(tim.frame) * 14;
+            let legOffset = Math.sin(tim.frame) * 14;
 
-            // Ноги
-            ctx.strokeStyle = '#2c3e50';
+            // Ноги (брюки школьной формы)
+            ctx.strokeStyle = '#1e272e';
             ctx.lineWidth = 6;
             ctx.beginPath();
             ctx.moveTo(0, 10);
@@ -411,6 +485,12 @@
             // Туловище (синяя школьная жилетка)
             ctx.fillStyle = '#2980b9';
             ctx.fillRect(-12, -25, 24, 38);
+
+            // Белая рубашка и галстук под жилеткой
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-5, -25, 10, 15);
+            ctx.fillStyle = '#c0392b';
+            ctx.fillRect(-2, -22, 4, 18);
 
             // Голова
             ctx.fillStyle = '#ffdbac';
@@ -429,6 +509,13 @@
             ctx.beginPath();
             ctx.arc(6, -40, 2, 0, Math.PI * 2);
             ctx.fill();
+
+            // Улыбка азарта
+            ctx.strokeStyle = '#c0392b';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(4, -36, 5, 0.1, Math.PI * 0.8);
+            ctx.stroke();
 
             // Рука с серебряным игрушечным мечом
             ctx.save();
@@ -526,7 +613,7 @@
                 ctx.fillStyle = '#ffdd59';
                 ctx.strokeStyle = '#000';
                 ctx.lineWidth = 3;
-                ctx.font = 'bold 26px Arial, sans-serif';
+                ctx.font = 'bold 26px Arial';
                 ctx.strokeText('ГОЛДА!', kob.x - 30, textY);
                 ctx.fillText('ГОЛДА!', kob.x - 30, textY);
                 ctx.restore();
@@ -535,6 +622,7 @@
 
         // Генерация большого количества томатного сока
         function spawnTomatoJuice(x, y) {
+            playSfx('slap');
             for (let i = 0; i < 8; i++) {
                 juiceDrops.push({
                     x: x - 15 + (Math.random() - 0.5) * 15,
@@ -555,7 +643,6 @@
                 ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
                 ctx.fill();
             }
-
             // Летящие капли
             ctx.fillStyle = '#e74c3c';
             for (let i = juiceDrops.length - 1; i >= 0; i--) {
@@ -563,17 +650,16 @@
                 d.x += d.vx;
                 d.y += d.vy;
                 d.vy += 0.3; // Гравитация
-
                 ctx.beginPath();
                 ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
                 ctx.fill();
 
                 // Если капля упала на пол, превращаем в лужу
-                if (d.y >= FLOOR_Y) {
+                if (d.y >= 380) {
                     if (juicePuddles.length < 150) {
                         juicePuddles.push({
                             x: d.x,
-                            y: FLOOR_Y + Math.random() * 15,
+                            y: 380 + Math.random() * 15,
                             rx: d.radius * 2.5,
                             ry: d.radius * 0.8
                         });
@@ -583,10 +669,8 @@
             }
         }
 
-        // Главный игровой цикл
-        function gameLoop() {
-            if (!isRunning) return;
-
+        // Главный игровой цикл ИГРЫ 1
+        function gameLoop1() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             drawSchoolBackground();
 
@@ -600,13 +684,13 @@
             } else {
                 // Плавное падение до горизонтального положения (и остаётся лежать)
                 if (kob.fallAngle < Math.PI / 2) {
-                    kob.fallAngle = Math.min(Math.PI / 2, kob.fallAngle + 0.15);
+                    kob.fallAngle += 0.15;
                 }
             }
 
             // Расстояние между персонажами
             let dist = Math.abs((kob.x - 15) - (tim.x + 50));
-            let isTouching = dist < 35 && Math.abs(kob.x - tim.x) < 90;
+            let isTouching = dist < 45 && Math.abs(kob.x - tim.x) < 95;
 
             // Движение Тимофея (останавливается вплотную, если Кобилджон лежит и уже пойман)
             if (!(kob.fallen && isTouching)) {
@@ -619,18 +703,14 @@
 
             // Проверка касания серебряным игрушечным мечом
             if (isTouching) {
+                if (shoutTimer <= 0) {
+                    speakVoice("ГОЛДА!", 1.2, 1.4);
+                    playSfx('sword');
+                }
                 shoutTimer = 30;
                 tim.swing += 0.3; // Взмах мечом
                 let juiceOriginY = kob.fallen ? kob.y + 30 : kob.y - 10;
                 spawnTomatoJuice(kob.x, juiceOriginY);
-                hitFrames++;
-                if (hitFrames % 8 === 1) {
-                    playSplashSound();
-                }
-                // После серии ударов Кобилджон падает на пол
-                if (!kob.fallen && hitFrames >= 35) {
-                    kob.fallen = true;
-                }
             } else {
                 tim.swing = 0;
             }
@@ -642,64 +722,841 @@
             updateAndDrawJuice();
             drawKobildzhon();
             drawTimofey();
-            updateHud();
 
-            animationId = requestAnimationFrame(gameLoop);
+            animId = requestAnimationFrame(gameLoop1);
         }
 
-        // Обработчики кнопок
-        togglePlayBtn.addEventListener('click', () => {
-            isRunning = !isRunning;
-            togglePlayBtn.textContent = isRunning ? 'Пауза' : 'Продолжить';
-            if (isRunning) {
-                if (animationId) cancelAnimationFrame(animationId);
-                gameLoop();
-            } else if (animationId) {
-                cancelAnimationFrame(animationId);
-                animationId = null;
+        // ==========================================
+        //  ОТРИСОВКА И ЛОГИКА: ИГРА 2 (СЮЖЕТНАЯ САГА)
+        // ==========================================
+
+        function startSaga() {
+            sagaChapter = 1;
+            sagaTimer = 0;
+            steamParticles = [];
+            setupSagaUI();
+            playSfx('slap');
+            speakVoice("КОЧ БРАТАН КОУЧУ БРАААТАААН БРАТАН!", 0.9, 1.0);
+        }
+
+        function setupSagaUI() {
+            if (sagaChapter === 1) {
+                hud.textContent = "Глава 1: Русско-узбекская баня! Братская парка веником.";
+                dynamicControls.innerHTML = `
+                    <button class="btn" onclick="shoutBanya()">🌿 Поддать пару и крикнуть!</button>
+                    <button class="btn btn-blue" onclick="nextSagaChapter()">Вперёд: Приехал Кабиныч 🚗</button>
+                `;
+            } else if (sagaChapter === 2) {
+                hud.textContent = "Перерыв: Кабиныч (200 кг) с пивом везёт всех на чёрном Паджеро!";
+                dynamicControls.innerHTML = `
+                    <button class="btn" onclick="playSfx('engine'); speakVoice('Погнали в коттедж, пацаны!');">Газануть на Паджеро 💨</button>
+                    <button class="btn btn-blue" onclick="nextSagaChapter()">Прибыли в Коттедж 🏡</button>
+                `;
+                playSfx('engine');
+                speakVoice("Садитесь в Паджеро! Погнали в коттедж!", 0.7, 1.0);
+            } else if (sagaChapter === 3) {
+                hud.textContent = "Глава 2: Коттедж с бассейном. Встреча с роскошной Пантерой!";
+                dynamicControls.innerHTML = `
+                    <button class="btn btn-pink" onclick="hugPantherAction()">❤️ ОБНЯТЬ ПАНТЕРУ ❤️</button>
+                    <button class="btn btn-blue" onclick="nextSagaChapter()">Подняться на 2 этаж (Кровать) 🛏️</button>
+                `;
+            } else if (sagaChapter === 4) {
+                hud.textContent = "Второй этаж: Безумные танцы и прыжки на кожаной кровати!";
+                dynamicControls.innerHTML = `
+                    <button class="btn btn-pink" onclick="jumpBedShout()">🎉 ТАНЦУЙ ПАНТЕРА! 🎉</button>
+                    <button class="btn btn-blue" onclick="nextSagaChapter()">Едем на Паджеро в школу 🏫</button>
+                `;
+                jumpBedShout();
+            } else if (sagaChapter === 5) {
+                hud.textContent = "Дорога в школу на Паджеро: Финал близко!";
+                dynamicControls.innerHTML = `
+                    <button class="btn btn-blue" onclick="nextSagaChapter()">Войти в школу 🚪</button>
+                `;
+                playSfx('engine');
+                speakVoice("Едем в школу! Смотреть на Тимофея!", 0.7, 1.0);
+            } else if (sagaChapter === 6) {
+                hud.textContent = "Глава 3: Вся банда в школе! Тимофей, Кобилджон и Пантера вместе!";
+                dynamicControls.innerHTML = `
+                    <button class="btn btn-pink" onclick="timofeyHugsPanther()">💖 Тимофей тоже обнимает Пантеру!</button>
+                    <button class="btn btn-blue" onclick="startSaga()">🔄 С начала Саги</button>
+                `;
             }
-        });
+        }
 
-        resetBtn.addEventListener('click', () => {
-            initState();
-            if (!isRunning) {
-                isRunning = true;
-                togglePlayBtn.textContent = 'Пауза';
-                gameLoop();
+        function nextSagaChapter() {
+            sagaChapter++;
+            if (sagaChapter > 6) sagaChapter = 1;
+            setupSagaUI();
+        }
+
+        function shoutBanya() {
+            playSfx('slap');
+            for (let i = 0; i < 25; i++) {
+                steamParticles.push({
+                    x: 620 + (Math.random() - 0.5) * 60,
+                    y: 350,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: -Math.random() * 3 - 2,
+                    r: Math.random() * 20 + 15,
+                    alpha: 0.7
+                });
             }
-        });
+            speakVoice("КОЧ БРАТАН КОУЧУ БРАААТАААН БРАТАН!", 0.85, 1.0);
+        }
 
-        fallBtn.addEventListener('click', () => {
-            kob.fallen = true;
-            shoutTimer = 45;
-            spawnTomatoJuice(kob.x, kob.y + 10);
-            playSplashSound();
-            updateHud();
-        });
+        function hugPantherAction() {
+            isHuggingPanther = true;
+            hugTimer = 90;
+            playSfx('hug');
+            speakVoice("Ооо да, обнимашки с Пантерой!", 1.0, 1.1);
+        }
 
-        soundBtn.addEventListener('click', () => {
-            soundEnabled = !soundEnabled;
-            soundBtn.textContent = soundEnabled ? 'Звук: вкл' : 'Звук: выкл';
-            if (soundEnabled) {
-                playSplashSound();
+        function jumpBedShout() {
+            playSfx('spring');
+            speakVoice("ТАНЦУЙ ПАНТЕРА! ТАНЦУЙ!", 0.9, 1.15);
+        }
+
+        function timofeyHugsPanther() {
+            isHuggingPanther = true;
+            hugTimer = 120;
+            playSfx('hug');
+            speakVoice("Тимофей бросил меч и обнял Пантеру! Дружба победила!", 1.1, 1.1);
+        }
+
+        // ==========================================
+        //  ОТРИСОВКА СЦЕН И ПЕРСОНАЖЕЙ САГИ
+        // ==========================================
+
+        // 1. Рисуем баню
+        function drawSaunaScene() {
+            // Бревенчатые деревянные стены
+            for (let y = 0; y < 400; y += 40) {
+                let grad = ctx.createLinearGradient(0, y, 0, y + 40);
+                grad.addColorStop(0, '#a0522d');
+                grad.addColorStop(0.5, '#cd853f');
+                grad.addColorStop(1, '#8b4513');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, y, canvas.width, 40);
+                ctx.strokeStyle = '#5c2d13';
+                ctx.strokeRect(0, y, canvas.width, 40);
             }
-        });
 
-        canvas.addEventListener('click', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-            const cx = (e.clientX - rect.left) * scaleX;
-            const cy = (e.clientY - rect.top) * scaleY;
-            spawnTomatoJuice(cx + 15, cy);
-            playSplashSound();
-        });
+            // Деревянный пол
+            ctx.fillStyle = '#6e3c1b';
+            ctx.fillRect(0, 400, canvas.width, 140);
 
-        window.addEventListener('load', () => {
-            initState();
-            gameLoop();
-        });
+            // Деревянный полок (лавка)
+            ctx.fillStyle = '#d29953';
+            ctx.fillRect(150, 310, 460, 95);
+            ctx.fillStyle = '#b57936';
+            ctx.fillRect(150, 310, 460, 12);
+            ctx.fillRect(170, 322, 20, 80);
+            ctx.fillRect(570, 322, 20, 80);
+
+            // Банная печь-каменка с горячими камнями
+            ctx.fillStyle = '#2f3542';
+            ctx.fillRect(660, 270, 160, 140);
+            ctx.fillStyle = '#ff4757';
+            ctx.beginPath();
+            ctx.arc(740, 340, 25, 0, Math.PI * 2);
+            ctx.fill();
+            // Камни
+            for (let i = 0; i < 6; i++) {
+                ctx.fillStyle = (i % 2 === 0) ? '#57606f' : '#747d8c';
+                ctx.beginPath();
+                ctx.arc(690 + i * 18, 260 + (i % 2) * 8, 16, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Шайка (деревянный таз с водой)
+            ctx.fillStyle = '#9b6b34';
+            ctx.fillRect(70, 370, 60, 35);
+            ctx.fillStyle = '#70a1ff';
+            ctx.fillRect(72, 375, 56, 12);
+
+            // 2 Мужика азиатской внешности (один лежит, второй парит веником)
+            drawSaunaBrothers(340, 300);
+
+            // Клубы пара
+            drawSteam();
+        }
+
+        function drawSaunaBrothers(x, y) {
+            broomAngle = Math.sin(Date.now() * 0.009) * 0.55;
+
+            // Нижний мужик (лежит на животе)
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Тело
+            ctx.fillStyle = '#e5a663';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 75, 26, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Голова (азиатская внешность)
+            ctx.fillStyle = '#db9b58';
+            ctx.beginPath();
+            ctx.arc(-78, -4, 20, 0, Math.PI * 2);
+            ctx.fill();
+            // Усы
+            ctx.fillStyle = '#2d3436';
+            ctx.fillRect(-90, 0, 14, 5);
+            // Прищуренный глаз
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-82, -8);
+            ctx.lineTo(-72, -6);
+            ctx.stroke();
+
+            // Войлочная шапка-колокольчик для бани
+            ctx.fillStyle = '#f1f2f6';
+            ctx.beginPath();
+            ctx.moveTo(-98, -10);
+            ctx.lineTo(-78, -35);
+            ctx.lineTo(-58, -10);
+            ctx.closePath();
+            ctx.fill();
+
+            // Крик нижнего братана
+            ctx.fillStyle = '#ff4757';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 3;
+            ctx.font = 'bold 22px Arial';
+            ctx.strokeText("КОЧ БРАТАН! КОУЧУ БРАААТАААН!", -160, -60);
+            ctx.fillText("КОЧ БРАТАН! КОУЧУ БРАААТАААН!", -160, -60);
+
+            ctx.restore();
+
+            // Верхний мужик (сидит верхом и парит дубовым веником)
+            ctx.save();
+            ctx.translate(x + 20, y - 48);
+
+            // Тело
+            ctx.fillStyle = '#d99752';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 30, 42, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Голова
+            ctx.fillStyle = '#db9b58';
+            ctx.beginPath();
+            ctx.arc(0, -50, 21, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Чёрные волосы и усы
+            ctx.fillStyle = '#1e272e';
+            ctx.beginPath();
+            ctx.arc(0, -56, 21, Math.PI, 0);
+            ctx.fill();
+            ctx.fillRect(-8, -43, 16, 5);
+
+            // Банная шапка
+            ctx.fillStyle = '#ced6e0';
+            ctx.beginPath();
+            ctx.moveTo(-20, -58);
+            ctx.lineTo(0, -82);
+            ctx.lineTo(20, -58);
+            ctx.closePath();
+            ctx.fill();
+
+            // Рука с веником
+            ctx.save();
+            ctx.translate(-15, -25);
+            ctx.rotate(broomAngle);
+
+            // Рука
+            ctx.strokeStyle = '#d99752';
+            ctx.lineWidth = 9;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(-35, 10);
+            ctx.stroke();
+
+            // Ручка веника
+            ctx.strokeStyle = '#a4b0be';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(-35, 10);
+            ctx.lineTo(-55, 15);
+            ctx.stroke();
+
+            // Пышный дубовый веник
+            ctx.fillStyle = '#2ed573';
+            ctx.beginPath();
+            ctx.ellipse(-75, 20, 32, 20, 0.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#26af5f';
+            ctx.beginPath();
+            ctx.ellipse(-70, 16, 24, 15, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+            ctx.restore();
+        }
+
+        function drawSteam() {
+            // Генерация нового пара
+            if (steamParticles.length < 50) {
+                steamParticles.push({
+                    x: 680 + Math.random() * 80,
+                    y: 250,
+                    vx: (Math.random() - 0.5) * 1.5 - 1.2,
+                    vy: -Math.random() * 2 - 1.5,
+                    r: Math.random() * 18 + 12,
+                    alpha: 0.6
+                });
+            }
+
+            for (let i = steamParticles.length - 1; i >= 0; i--) {
+                let p = steamParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.r += 0.25;
+                p.alpha -= 0.007;
+
+                ctx.fillStyle = `rgba(240, 245, 255, ${Math.max(0, p.alpha)})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (p.alpha <= 0) {
+                    steamParticles.splice(i, 1);
+                }
+            }
+        }
+
+        // 2. Рисуем Mitsubishi Pajero и Кабиныча
+        function drawPajeroCutscene(targetText) {
+            // Ночная/загородная дорога
+            let sky = ctx.createLinearGradient(0, 0, 0, 360);
+            sky.addColorStop(0, '#0c2461');
+            sky.addColorStop(1, '#1e3799');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, canvas.width, 360);
+
+            // Луна
+            ctx.fillStyle = '#f8c291';
+            ctx.beginPath();
+            ctx.arc(840, 90, 45, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Дорога и разметка
+            ctx.fillStyle = '#2f3542';
+            ctx.fillRect(0, 360, canvas.width, 180);
+            ctx.fillStyle = '#f1c40f';
+            let roadOffset = (Date.now() * 0.7) % 100;
+            for (let i = -100; i < canvas.width; i += 100) {
+                ctx.fillRect(i - roadOffset, 445, 55, 12);
+            }
+
+            // Черный Mitsubishi Pajero
+            let carX = 180;
+            let carY = 270;
+            let carBob = Math.sin(Date.now() * 0.015) * 3;
+
+            ctx.save();
+            ctx.translate(carX, carY + carBob);
+
+            // Кузов мощного джипа
+            ctx.fillStyle = '#0a0a0a';
+            ctx.beginPath();
+            ctx.roundRect(0, 20, 460, 110, 14);
+            ctx.fill();
+            ctx.strokeStyle = '#2f3542';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Кабина и тонированные стекла
+            ctx.fillStyle = '#111';
+            ctx.beginPath();
+            ctx.moveTo(90, 20);
+            ctx.lineTo(150, -55);
+            ctx.lineTo(390, -55);
+            ctx.lineTo(430, 20);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#333';
+            ctx.stroke();
+
+            // Тонировка
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillRect(155, -45, 105, 58);
+            ctx.fillRect(275, -45, 115, 58);
+
+            // Фары и хромированная решетка
+            ctx.fillStyle = '#ffeaa7';
+            ctx.fillRect(445, 45, 20, 28);
+            // Свет фары
+            ctx.fillStyle = 'rgba(255, 234, 167, 0.25)';
+            ctx.beginPath();
+            ctx.moveTo(465, 45);
+            ctx.lineTo(820, 10);
+            ctx.lineTo(820, 170);
+            ctx.lineTo(465, 75);
+            ctx.fill();
+
+            // Запасное колесо на багажнике с надписью PAJERO
+            ctx.fillStyle = '#1e272e';
+            ctx.beginPath();
+            ctx.arc(-8, 65, 42, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#c0392b';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 12px Arial';
+            ctx.fillText('PAJERO', -34, 70);
+
+            // Колеса с дисками
+            [90, 360].forEach(wheelX => {
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(wheelX, 130, 36, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#bdc3c7';
+                ctx.beginPath();
+                ctx.arc(wheelX, 130, 18, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.restore();
+
+            // КАБИНЫЧ (Мужик 200кг, лысый, зеленая кофта, огромное лицо, тройной подбородок, пиво)
+            drawKabinych(420, 180 + carBob);
+
+            // Баннеры текста
+            ctx.fillStyle = '#ffdd59';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 3;
+            ctx.font = 'bold 24px Arial';
+            ctx.strokeText(targetText, 240, 60);
+            ctx.fillText(targetText, 240, 60);
+        }
+
+        function drawKabinych(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Огромное пузо и тело (200 кг в зеленой кофте)
+            ctx.fillStyle = '#27ae60';
+            ctx.beginPath();
+            ctx.ellipse(0, 35, 62, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#1e8449';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Огромный жировой второй и третий подбородок
+            ctx.fillStyle = '#e8a87c';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 48, 28, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(0, 14, 40, 18, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Огромная лысая голова
+            ctx.fillStyle = '#f5b895';
+            ctx.beginPath();
+            ctx.arc(0, -28, 38, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Блик на лысине
+            ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            ctx.beginPath();
+            ctx.arc(-14, -48, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Лицо: добродушные глаза, нос картошкой, улыбка
+            ctx.fillStyle = '#2d3436';
+            ctx.beginPath();
+            ctx.arc(-12, -28, 4, 0, Math.PI * 2);
+            ctx.arc(12, -28, 4, 0, Math.PI * 2);
+            ctx.fill();
+            // Нос
+            ctx.fillStyle = '#e08f65';
+            ctx.beginPath();
+            ctx.arc(0, -18, 9, 0, Math.PI * 2);
+            ctx.fill();
+            // Улыбка
+            ctx.strokeStyle = '#744026';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, -10, 16, 0.2, Math.PI * 0.8);
+            ctx.stroke();
+
+            // Бутылка пива в руке
+            ctx.fillStyle = '#27ae60'; // Зеленое стекло
+            ctx.fillRect(44, -15, 14, 45);
+            ctx.fillRect(48, -32, 6, 18);
+            ctx.fillStyle = '#f1c40f'; // Этикетка
+            ctx.fillRect(43, -5, 16, 18);
+            ctx.fillStyle = '#f5f6fa'; // Пена
+            ctx.beginPath();
+            ctx.arc(51, -34, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Рука, держащая пиво
+            ctx.fillStyle = '#f5b895';
+            ctx.beginPath();
+            ctx.arc(46, 2, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // 3. Коттедж, Бассейн и Пантера
+        function drawCottageScene() {
+            // Современный загородный коттедж
+            let sky = ctx.createLinearGradient(0, 0, 0, 300);
+            sky.addColorStop(0, '#fd79a8');
+            sky.addColorStop(1, '#ffeaa7');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, canvas.width, 300);
+
+            // Здание коттеджа
+            ctx.fillStyle = '#dfe6e9';
+            ctx.fillRect(500, 40, 440, 320);
+            ctx.fillStyle = '#b2bec3';
+            ctx.fillRect(500, 30, 440, 20); // Карниз
+
+            // Панорамные окна коттеджа
+            ctx.fillStyle = '#0984e3';
+            ctx.fillRect(530, 70, 160, 120);
+            ctx.fillRect(730, 70, 180, 120);
+
+            // Дверь в баню коттеджа с надписью
+            ctx.fillStyle = '#6d4c41';
+            ctx.fillRect(540, 210, 85, 150);
+            ctx.fillStyle = '#fbc531';
+            ctx.font = 'bold 12px Arial';
+            ctx.fillText('ВХОД В БАНЮ', 542, 235);
+
+            // Терраса из плитки
+            ctx.fillStyle = '#636e72';
+            ctx.fillRect(0, 340, canvas.width, 200);
+
+            // Бассейн с лазурной прозрачной водой и бликами
+            ctx.fillStyle = '#00cec9';
+            ctx.beginPath();
+            ctx.roundRect(40, 370, 420, 140, 25);
+            ctx.fill();
+            ctx.strokeStyle = '#81ecec';
+            ctx.lineWidth = 6;
+            ctx.stroke();
+
+            // Водные волны
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.lineWidth = 2;
+            let waveTime = Date.now() * 0.003;
+            for (let i = 0; i < 3; i++) {
+                ctx.beginPath();
+                ctx.arc(150 + i * 90, 440 + Math.sin(waveTime + i) * 6, 40, 0.2, Math.PI * 0.8);
+                ctx.stroke();
+            }
+
+            // Мужики из бани отдыхают рядом
+            drawChillingBros(540, 420);
+
+            // Кабиныч сидит на шезлонге
+            drawKabinych(720, 380);
+
+            // ПАНТЕРА (девушка с лишним весом, стильный пучок на голове, обнимашки)
+            drawPanther(360, 330, isHuggingPanther);
+
+            if (hugTimer > 0) {
+                hugTimer--;
+                if (hugTimer === 0) isHuggingPanther = false;
+                // Летающие сердечки
+                for (let i = 0; i < 5; i++) {
+                    ctx.fillStyle = '#e84393';
+                    ctx.font = '28px Arial';
+                    ctx.fillText('❤️', 330 + i * 25, 260 - (Date.now() % 50));
+                }
+            }
+        }
+
+        function drawPanther(x, y, hugging) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            if (hugging) {
+                // Анимация объятий (качается от радости)
+                ctx.rotate(Math.sin(Date.now() * 0.01) * 0.08);
+            }
+
+            // Пышное тело с формами (красивое бордовое платье)
+            ctx.fillStyle = '#8e24aa';
+            ctx.beginPath();
+            ctx.ellipse(0, 40, 38, 54, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Пышная грудь и талия
+            ctx.fillStyle = '#ab47bc';
+            ctx.beginPath();
+            ctx.ellipse(0, 18, 30, 24, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Голова и милое лицо
+            ctx.fillStyle = '#f8c291';
+            ctx.beginPath();
+            ctx.arc(0, -24, 22, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Макияж: глаза со стрелками и румянец
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(-8, -26, 3, 0, Math.PI * 2);
+            ctx.arc(8, -26, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#e84393';
+            ctx.beginPath();
+            ctx.arc(-14, -18, 5, 0, Math.PI * 2);
+            ctx.arc(14, -18, 5, 0, Math.PI * 2);
+            ctx.fill();
+            // Помада
+            ctx.fillStyle = '#d63031';
+            ctx.fillRect(-6, -14, 12, 4);
+
+            // Фирменная прическа: ТУГОЙ ПУЧОК на макушке!
+            ctx.fillStyle = '#2d3436';
+            ctx.beginPath();
+            ctx.arc(0, -32, 23, Math.PI, 0); // волосы вокруг
+            ctx.fill();
+            // Сам высокий пучок
+            ctx.beginPath();
+            ctx.arc(0, -56, 14, 0, Math.PI * 2);
+            ctx.fill();
+            // Резинка для пучка
+            ctx.fillStyle = '#f1c40f';
+            ctx.fillRect(-8, -46, 16, 5);
+
+            // Руки
+            ctx.strokeStyle = '#f8c291';
+            ctx.lineWidth = 9;
+            ctx.beginPath();
+            if (hugging) {
+                // Широко раскрытые руки для объятий
+                ctx.moveTo(-25, 20);
+                ctx.lineTo(-50, 0);
+                ctx.moveTo(25, 20);
+                ctx.lineTo(50, 0);
+            } else {
+                ctx.moveTo(-25, 20);
+                ctx.lineTo(-35, 45);
+                ctx.moveTo(25, 20);
+                ctx.lineTo(35, 45);
+            }
+            ctx.stroke();
+
+            // Имя над головой
+            ctx.fillStyle = '#ffdd59';
+            ctx.font = 'bold 18px Arial';
+            ctx.fillText('ПАНТЕРА', -38, -72);
+
+            ctx.restore();
+        }
+
+        function drawChillingBros(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            // Мужик в белом халате отдыхает после бани
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 36, 65);
+            ctx.fillStyle = '#db9b58';
+            ctx.beginPath();
+            ctx.arc(18, -14, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#1e272e';
+            ctx.fillRect(8, -18, 20, 6); // Тюбетейка/шапка
+            ctx.restore();
+        }
+
+        // 4. Второй этаж: Прыжки на роскошной кожаной кровати
+        function drawLeatherBedScene() {
+            // Элитные обои спальни второго этажа
+            let wall = ctx.createLinearGradient(0, 0, 0, 380);
+            wall.addColorStop(0, '#2c3e50');
+            wall.addColorStop(1, '#34495e');
+            ctx.fillStyle = wall;
+            ctx.fillRect(0, 0, canvas.width, 380);
+
+            // Дорогой деревянный паркет
+            ctx.fillStyle = '#5c3d24';
+            ctx.fillRect(0, 380, canvas.width, 160);
+
+            // Изголовье большой кожаной кровати (каретная стяжка)
+            ctx.fillStyle = '#4b2810';
+            ctx.beginPath();
+            ctx.roundRect(140, 100, 680, 200, 20);
+            ctx.fill();
+            ctx.strokeStyle = '#271202';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+
+            // Стяжки и пуговицы на коже
+            ctx.fillStyle = '#f39c12';
+            for (let r = 130; r < 280; r += 45) {
+                for (let c = 180; c < 800; c += 60) {
+                    ctx.beginPath();
+                    ctx.arc(c, r, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Физика пружинящего кожаного матраса
+            bedJumpY += 4 * bedJumpDir;
+            if (bedJumpY > 22 || bedJumpY < -22) {
+                bedJumpDir *= -1;
+                playSfx('spring');
+            }
+
+            // Сам кожаный матрас (прогибается)
+            ctx.fillStyle = '#6e3c1b';
+            ctx.beginPath();
+            ctx.roundRect(100, 280 + bedJumpY * 0.3, 760, 140, 15);
+            ctx.fill();
+            ctx.strokeStyle = '#3d1c06';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // Персонажи весело прыгают на кровати:
+            // 1. Пантера прыгает в центре
+            drawPanther(480, 230 + bedJumpY, true);
+
+            // 2. Кабиныч прыгает с пивом
+            drawKabinych(290, 210 - bedJumpY);
+
+            // 3. Мужик из бани в восторге
+            drawSaunaBrosJumping(680, 240 + bedJumpY);
+
+            // Надпись: ТАНЦУЙ ПАНТЕРА!
+            ctx.fillStyle = '#ff3838';
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 4;
+            ctx.font = 'bold 44px Impact, Arial Black';
+            let shoutX = 300 + Math.sin(Date.now() * 0.02) * 10;
+            ctx.strokeText('💥 ТАНЦУЙ ПАНТЕРА! 💥', shoutX, 70);
+            ctx.fillText('💥 ТАНЦУЙ ПАНТЕРА! 💥', shoutX, 70);
+        }
+
+        function drawSaunaBrosJumping(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = '#d99752';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 24, 38, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#db9b58';
+            ctx.beginPath();
+            ctx.arc(0, -42, 18, 0, Math.PI * 2);
+            ctx.fill();
+            // Шапка
+            ctx.fillStyle = '#ced6e0';
+            ctx.beginPath();
+            ctx.moveTo(-16, -48);
+            ctx.lineTo(0, -68);
+            ctx.lineTo(16, -48);
+            ctx.closePath();
+            ctx.fill();
+            // Вскинутые руки от восторга
+            ctx.strokeStyle = '#d99752';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(-15, -20);
+            ctx.lineTo(-30, -55);
+            ctx.moveTo(15, -20);
+            ctx.lineTo(30, -55);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 5. Глава 3: Финал в школе с обнимашками
+        function drawSchoolFinale() {
+            drawSchoolBackground();
+
+            // Зрители на заднем плане у шкафчиков: Кабиныч с пивом, мужик из бани и Пантера
+            drawKabinych(760, 260);
+            drawSaunaBrosJumping(870, 310);
+            drawPanther(640, 310, isHuggingPanther);
+
+            // Тимофей и Кобилджон на переднем плане
+            if (!isHuggingPanther) {
+                // Тимофей догоняет Кобилджоона
+                kob.x = 380 + Math.sin(Date.now() * 0.005) * 40;
+                tim.x = 240 + Math.sin(Date.now() * 0.005) * 40;
+                tim.swing += 0.2;
+                spawnTomatoJuice(kob.x, kob.y);
+            } else {
+                // Тимофей подбежал и обнимает Пантеру!
+                tim.x = 590;
+                kob.x = 450;
+            }
+
+            drawKobildzhon();
+            drawTimofey();
+            updateAndDrawJuice();
+
+            // Праздничный баннер
+            ctx.fillStyle = '#2ed573';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 3;
+            ctx.font = 'bold 24px Arial';
+            ctx.strokeText('🎉 Вся банда в сборе: Баня, Паджеро, Пантера и Школа! 🎉', 150, 45);
+            ctx.fillText('🎉 Вся банда в сборе: Баня, Паджеро, Пантера и Школа! 🎉', 150, 45);
+        }
+
+        // Главный цикл САГИ
+        function sagaLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (sagaChapter === 1) {
+                drawSaunaScene();
+            } else if (sagaChapter === 2) {
+                drawPajeroCutscene("Кабиныч везет пацанов из бани в коттедж!");
+            } else if (sagaChapter === 3) {
+                drawCottageScene();
+            } else if (sagaChapter === 4) {
+                drawLeatherBedScene();
+            } else if (sagaChapter === 5) {
+                drawPajeroCutscene("Мчат на Паджеро в школу на разборку!");
+            } else if (sagaChapter === 6) {
+                drawSchoolFinale();
+            }
+
+            animId = requestAnimationFrame(sagaLoop);
+        }
+
+        // ==========================================
+        //  ПЕРЕКЛЮЧЕНИЕ РЕЖИМОВ И МЕНЮ
+        // ==========================================
+
+        function selectGame(gameNum) {
+            getAudioContext(); // Активируем звук по клику пользователя
+            menuOverlay.style.display = 'none';
+            currentGame = gameNum;
+
+            if (animId) cancelAnimationFrame(animId);
+
+            if (gameNum === 1) {
+                resetGame1();
+                gameLoop1();
+            } else if (gameNum === 2) {
+                startSaga();
+                sagaLoop();
+            }
+        }
+
+        function returnToMenu() {
+            if (animId) cancelAnimationFrame(animId);
+            window.speechSynthesis.cancel();
+            currentGame = 0;
+            menuOverlay.style.display = 'flex';
+            hud.textContent = "Выберите игру в меню";
+            dynamicControls.innerHTML = '';
+        }
     </script>
 </body>
 </html>
-```
