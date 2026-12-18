@@ -1,1562 +1,2463 @@
+```html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Школьная Сага & Приключения в Коттедже</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            margin: 0;
-            padding: 0;
-        }
-        body {
-            background: radial-gradient(circle at center, #1a1a2e 0%, #0f0f1b 100%);
-            color: #ecf0f1;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            overflow-x: hidden;
-            padding: 10px;
-        }
-        #game-wrapper {
-            position: relative;
-            background: #000;
-            border: 4px solid #f39c12;
-            border-radius: 12px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 20px rgba(243, 156, 18, 0.4);
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-        canvas {
-            display: block;
-            background: #111;
-            image-rendering: -webkit-optimize-contrast;
-            image-rendering: crisp-edges;
-        }
-        /* Панель управления */
-        #ui-bar {
-            width: 100%;
-            background: #1e272e;
-            padding: 10px 15px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-top: 2px solid #34495e;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .btn {
-            background: linear-gradient(135deg, #e67e22, #d35400);
-            color: #fff;
-            border: none;
-            padding: 10px 18px;
-            font-size: 15px;
-            font-weight: bold;
-            border-radius: 6px;
-            cursor: pointer;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-            transition: all 0.15s ease;
-            outline: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 14px rgba(230, 126, 34, 0.4);
-            background: linear-gradient(135deg, #f39c12, #e67e22);
-        }
-        .btn:active {
-            transform: translateY(1px);
-        }
-        .btn-blue {
-            background: linear-gradient(135deg, #2980b9, #1f618d);
-        }
-        .btn-blue:hover {
-            background: linear-gradient(135deg, #3498db, #2980b9);
-            box-shadow: 0 6px 14px rgba(52, 152, 219, 0.4);
-        }
-        .btn-pink {
-            background: linear-gradient(135deg, #e84393, #d63031);
-            animation: pulse-pink 1.5s infinite;
-        }
-        @keyframes pulse-pink {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.04); }
-        }
-        /* Главное меню Overlay */
-        #menu-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 960px;
-            height: 540px;
-            background: rgba(10, 15, 25, 0.94);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 100;
-            backdrop-filter: blur(5px);
-        }
-        #menu-overlay h1 {
-            font-size: 42px;
-            color: #ffdd59;
-            text-shadow: 0 4px 15px rgba(255, 221, 89, 0.6);
-            margin-bottom: 12px;
-            text-align: center;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-        #menu-overlay p {
-            font-size: 17px;
-            color: #bdc3c7;
-            margin-bottom: 35px;
-            max-width: 650px;
-            text-align: center;
-            line-height: 1.5;
-        }
-        .menu-buttons {
-            display: flex;
-            gap: 20px;
-            flex-direction: row;
-        }
-        .menu-card {
-            background: #2c3e50;
-            padding: 25px;
-            border-radius: 12px;
-            border: 2px solid #34495e;
-            text-align: center;
-            width: 320px;
-            cursor: pointer;
-            transition: all 0.25s ease;
-        }
-        .menu-card:hover {
-            border-color: #f39c12;
-            transform: translateY(-6px);
-            box-shadow: 0 10px 25px rgba(243, 156, 18, 0.35);
-        }
-        .menu-card h2 {
-            font-size: 22px;
-            color: #f1c40f;
-            margin-bottom: 10px;
-        }
-        .menu-card p {
-            font-size: 14px;
-            color: #ecf0f1;
-            margin-bottom: 15px;
-        }
-        #status-hud {
-            font-size: 16px;
-            font-weight: bold;
-            color: #ffdd59;
-            background: rgba(0,0,0,0.5);
-            padding: 6px 14px;
-            border-radius: 6px;
-            border-left: 3px solid #f39c12;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>NEON VICE: Sunset Heist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=Righteous&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --indigo: #1a1033;
+    --indigo-deep: #0f0820;
+    --magenta: #ff2e88;
+    --cyan: #00e5ff;
+    --orange: #ff7a3c;
+    --amber: #ffc857;
+    --green: #2fbf71;
+    --sand: #f2d5a0;
+    --red: #ff3b5c;
+    --panel: rgba(20, 11, 43, 0.88);
+    --border: rgba(0, 229, 255, 0.45);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--indigo-deep); color: #fff;
+    font-family: 'Rajdhani', system-ui, -apple-system, sans-serif;
+  }
+  /* Кастомный скроллбар в палитре игры */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: #140b2b; }
+  ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--magenta), var(--cyan)); border-radius: 4px; }
+
+  #gameCanvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #gameCanvas.drunk { filter: blur(1.6px) saturate(1.35); }
+
+  /* Общие оверлеи */
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 40%, rgba(255,46,136,0.22), rgba(15,8,32,0.92));
+    z-index: 40; padding: 20px; text-align: center;
+    transition: opacity .25s ease;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; display: none; }
+
+  .logo {
+    font-family: 'Righteous', system-ui, sans-serif;
+    font-size: clamp(42px, 8vw, 92px);
+    letter-spacing: 3px; line-height: 1;
+    color: #fff;
+    text-shadow: 0 0 12px var(--magenta), 0 0 28px var(--magenta), 0 0 60px rgba(255,46,136,0.7), 4px 4px 0 var(--indigo-deep);
+    margin-bottom: 6px;
+  }
+  .logo-sub {
+    font-family: 'Righteous', system-ui, sans-serif;
+    font-size: clamp(18px, 3.2vw, 34px);
+    letter-spacing: 8px;
+    color: var(--cyan);
+    text-shadow: 0 0 10px var(--cyan), 0 0 24px rgba(0,229,255,0.65);
+    margin-bottom: 30px;
+  }
+  .btn {
+    font-family: 'Rajdhani', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; letter-spacing: 1.5px;
+    padding: 12px 28px; margin: 6px; border: 2px solid var(--cyan);
+    background: rgba(26,16,51,0.85); color: #fff; cursor: pointer;
+    border-radius: 6px; text-transform: uppercase;
+    box-shadow: 0 0 14px rgba(0,229,255,0.25);
+    transition: transform .1s, background .15s, box-shadow .15s;
+  }
+  .btn:hover { background: var(--cyan); color: #0b0618; box-shadow: 0 0 22px rgba(0,229,255,0.7); transform: translateY(-1px); }
+  .btn.magenta { border-color: var(--magenta); box-shadow: 0 0 14px rgba(255,46,136,0.3); }
+  .btn.magenta:hover { background: var(--magenta); color: #fff; box-shadow: 0 0 24px rgba(255,46,136,0.8); }
+  .btn.amber { border-color: var(--amber); color: var(--amber); }
+  .btn.amber:hover { background: var(--amber); color: #12091f; }
+  .btn.small { font-size: 14px; padding: 7px 14px; margin: 4px; }
+  .controls-hint {
+    margin-top: 22px; max-width: 720px; font-size: 14px; color: rgba(255,255,255,0.78);
+    line-height: 1.55; background: rgba(15,8,32,0.65); padding: 10px 16px;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
+  }
+  .controls-hint b { color: var(--amber); }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+  #hud.hidden { display: none; }
+  .hud-top-right {
+    position: absolute; top: 14px; right: 16px; text-align: right;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  }
+  .hud-money {
+    font-family: 'Righteous', system-ui, sans-serif;
+    font-size: 30px; color: var(--green);
+    text-shadow: 0 0 10px rgba(47,191,113,0.6), 2px 2px 0 #090414;
+  }
+  .hud-row { display: flex; align-items: center; gap: 8px; }
+  .hud-stars { font-size: 24px; letter-spacing: 3px; text-shadow: 0 0 8px rgba(0,0,0,0.9); }
+  .star-on { color: var(--amber); text-shadow: 0 0 10px var(--orange), 0 0 18px var(--red); }
+  .star-off { color: rgba(255,255,255,0.2); }
+  .hud-badge {
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 3px 10px; border-radius: 4px; font-size: 14px; font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .hud-vip { border-color: var(--amber); color: var(--amber); box-shadow: 0 0 10px rgba(255,200,87,0.45); }
+  .hud-bars { width: 170px; display: flex; flex-direction: column; gap: 5px; }
+  .bar-wrap {
+    height: 11px; background: rgba(10,5,24,0.85); border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 3px; overflow: hidden;
+  }
+  .bar-fill { height: 100%; transition: width .12s linear; }
+  .bar-hp { background: linear-gradient(90deg, #1ea35c, var(--green)); }
+  .bar-ar { background: linear-gradient(90deg, #0099bb, var(--cyan)); }
+
+  .hud-top-left {
+    position: absolute; top: 14px; left: 16px; display: flex; align-items: center; gap: 10px;
+    pointer-events: auto;
+  }
+  #muteBtn {
+    width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--cyan);
+    background: var(--panel); color: #fff; font-size: 20px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 12px rgba(0,229,255,0.35);
+  }
+  #muteBtn.muted { border-color: var(--red); color: var(--red); }
+  .hud-clock {
+    background: var(--panel); border: 1px solid rgba(255,255,255,0.2);
+    padding: 5px 11px; border-radius: 6px; font-size: 14px; font-weight: 700;
+    color: var(--sand); letter-spacing: 1px;
+  }
+
+  /* Круглая миникарта */
+  #minimapWrap {
+    position: absolute; bottom: 16px; left: 16px; width: 158px; height: 158px;
+    border-radius: 50%; overflow: hidden; border: 3px solid var(--cyan);
+    box-shadow: 0 0 18px rgba(0,229,255,0.45), inset 0 0 20px rgba(0,0,0,0.6);
+    background: #140b2b;
+  }
+  #minimap { width: 100%; height: 100%; display: block; }
+  .district-label {
+    position: absolute; bottom: 180px; left: 18px;
+    font-family: 'Righteous', system-ui, sans-serif;
+    font-size: 13px; letter-spacing: 2px; color: var(--amber);
+    text-shadow: 0 0 8px rgba(255,122,60,0.8), 1px 1px 0 #000;
+  }
+
+  /* Подсказка взаимодействия */
+  #promptBox {
+    position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 2px solid var(--magenta);
+    padding: 8px 20px; border-radius: 8px; font-size: 17px; font-weight: 700;
+    box-shadow: 0 0 18px rgba(255,46,136,0.45); letter-spacing: 0.6px;
+    white-space: nowrap;
+  }
+  #promptBox.hidden { display: none; }
+
+  /* Тосты и активная миссия */
+  #toastArea {
+    position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .toast {
+    background: rgba(15,8,32,0.9); border-left: 4px solid var(--cyan);
+    padding: 7px 16px; border-radius: 4px; font-size: 15px; font-weight: 700;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.5); letter-spacing: 0.5px;
+    animation: fadeToast .2s ease;
+  }
+  @keyframes fadeToast { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+
+  #missionHud {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--amber);
+    padding: 6px 16px; border-radius: 6px; font-size: 15px; font-weight: 700;
+    color: var(--amber); letter-spacing: 0.6px; text-align: center;
+  }
+  #missionHud.hidden { display: none; }
+
+  /* Радио бегущая строка */
+  #radioBar {
+    position: absolute; bottom: 16px; right: 16px; width: 250px;
+    background: var(--panel); border: 1px solid var(--magenta);
+    border-radius: 6px; padding: 5px 10px; overflow: hidden;
+    font-size: 13px; color: var(--cyan); font-weight: 700;
+  }
+  #radioBar.hidden { display: none; }
+  .radio-station { color: var(--magenta); font-size: 12px; letter-spacing: 1px; }
+  .radio-ticker-wrap { overflow: hidden; white-space: nowrap; }
+  .radio-ticker { display: inline-block; animation: marquee 14s linear infinite; }
+  @keyframes marquee { from { transform: translateX(100%); } to { transform: translateX(-120%); } }
+
+  /* Модалки (Пауза, Магазин, Клуб, Убежище, Миссии) */
+  .modal-card {
+    background: rgba(20,11,43,0.96); border: 2px solid var(--magenta);
+    border-radius: 12px; padding: 22px 26px; max-width: 560px; width: 92vw;
+    max-height: 86vh; overflow-y: auto;
+    box-shadow: 0 0 36px rgba(255,46,136,0.45);
+    text-align: left; pointer-events: auto;
+  }
+  .modal-card h2 {
+    font-family: 'Righteous', system-ui, sans-serif;
+    color: var(--cyan); letter-spacing: 2px; margin-bottom: 10px; font-size: 26px;
+    text-shadow: 0 0 12px rgba(0,229,255,0.55);
+  }
+  .modal-card p { color: rgba(255,255,255,0.88); font-size: 16px; line-height: 1.45; margin-bottom: 12px; }
+  .modal-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px; padding: 9px 12px; margin-bottom: 8px;
+  }
+  .modal-item .title { font-weight: 700; font-size: 16px; color: #fff; }
+  .modal-item .desc { font-size: 13px; color: rgba(255,255,255,0.7); }
+
+  /* Полноэкранный баннер WASTED / BUSTED / PASSED / PRIVATE DANCE */
+  .banner-title {
+    font-family: 'Righteous', system-ui, sans-serif;
+    font-size: clamp(46px, 9vw, 88px); letter-spacing: 4px;
+    margin-bottom: 10px;
+  }
+  .wasted { color: var(--red); text-shadow: 0 0 28px var(--red), 4px 4px 0 #000; }
+  .busted { color: var(--cyan); text-shadow: 0 0 28px var(--cyan), 4px 4px 0 #000; }
+  .passed { color: var(--amber); text-shadow: 0 0 28px var(--orange), 4px 4px 0 #000; }
+  .private-neon { color: var(--magenta); text-shadow: 0 0 28px var(--magenta), 0 0 55px var(--cyan); }
+
+  /* Переход fade */
+  #fadeLayer {
+    position: fixed; inset: 0; background: #090414; opacity: 0;
+    pointer-events: none; z-index: 60; transition: opacity .35s ease;
+  }
+  #fadeLayer.on { opacity: 1; }
+
+  /* Мобильное тач-управление */
+  #touchControls {
+    position: fixed; inset: 0; pointer-events: none; z-index: 25; display: none;
+  }
+  #touchControls.active { display: block; }
+  #joyZone {
+    position: absolute; bottom: 24px; left: 24px; width: 130px; height: 130px;
+    border-radius: 50%; border: 2px solid rgba(0,229,255,0.45);
+    background: rgba(15,8,32,0.4); pointer-events: auto; touch-action: none;
+  }
+  #joyKnob {
+    position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+    margin-left: -26px; margin-top: -26px; border-radius: 50%;
+    background: rgba(0,229,255,0.7); border: 2px solid #fff;
+  }
+  #touchBtns {
+    position: absolute; bottom: 20px; right: 18px;
+    display: grid; grid-template-columns: repeat(2, 62px); gap: 10px;
+    pointer-events: auto;
+  }
+  .tbtn {
+    width: 62px; height: 62px; border-radius: 50%;
+    border: 2px solid var(--magenta); background: rgba(20,11,43,0.72);
+    color: #fff; font-weight: 700; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    touch-action: none;
+  }
+  .tbtn.cyan { border-color: var(--cyan); }
+  .tbtn.amber { border-color: var(--amber); }
+
+  /* Большая карта в паузе */
+  #fullMapCanvas { width: 100%; max-width: 340px; height: auto; aspect-ratio: 1; border: 2px solid var(--cyan); border-radius: 8px; background: #120926; display: block; margin: 10px auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; margin-bottom: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  @media (max-width: 680px) {
+    #minimapWrap { width: 112px; height: 112px; bottom: auto; top: 68px; left: 12px; }
+    .district-label { bottom: auto; top: 184px; left: 12px; font-size: 11px; }
+    #radioBar { display: none !important; }
+    .hud-money { font-size: 24px; }
+    .hud-bars { width: 130px; }
+  }
+</style>
 </head>
 <body>
 
-    <div id="game-wrapper">
-        <canvas id="gameCanvas" width="960" height="540"></canvas>
+<canvas id="gameCanvas"></canvas>
 
-        <!-- Главное меню выбора -->
-        <div id="menu-overlay">
-            <h1>Игровой Портал</h1>
-            <p>Выберите приключение: Классическая школьная погоня за томатным соком или Эпическая Сага из 3 глав (Баня, Коттедж и Школа)!</p>
-            <div class="menu-buttons">
-                <div class="menu-card" onclick="selectGame(1)">
-                    <h2>⚔️ Игра 1: Школа</h2>
-                    <p>Тимофей с серебряным мечом гонится за Кобилджоном. Томатный сок, крики «ГОЛДА!» и эпичные падения.</p>
-                    <button class="btn btn-blue" style="width:100%">Играть в Школу</button>
-                </div>
-                <div class="menu-card" onclick="selectGame(2)">
-                    <h2>🛁 Игра 2: Сага (3 Главы)</h2>
-                    <p>Баня с вениками, Кабиныч (200 кг) на черном Паджеро, бассейн у коттеджа, пышная Пантера и танцы!</p>
-                    <button class="btn" style="width:100%">Запустить Сагу</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Нижняя панель действий -->
-        <div id="ui-bar">
-            <button class="btn btn-blue" onclick="returnToMenu()">🏠 Главное меню</button>
-            <div id="status-hud">Готово к запуску</div>
-            <div id="dynamic-controls"></div>
-        </div>
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-top-left">
+    <button id="muteBtn" title="Звук (M)">🔊</button>
+    <div class="hud-clock" id="clockTxt">18:45</div>
+  </div>
+  <div id="missionHud" class="hidden"></div>
+  <div class="hud-top-right">
+    <div class="hud-money" id="moneyTxt">$500</div>
+    <div class="hud-row">
+      <div class="hud-badge hud-vip hidden" id="vipBadge" style="display:none">★ VIP</div>
+      <div class="hud-badge" id="weaponTxt">КУЛАКИ</div>
     </div>
+    <div class="hud-stars" id="starsTxt"></div>
+    <div class="hud-bars">
+      <div class="bar-wrap"><div class="bar-fill bar-hp" id="hpBar" style="width:100%"></div></div>
+      <div class="bar-wrap"><div class="bar-fill bar-ar" id="arBar" style="width:50%"></div></div>
+    </div>
+  </div>
+  <div class="district-label" id="districtTxt">НЕОН-ДАУНТАУН</div>
+  <div id="minimapWrap"><canvas id="minimap" width="160" height="160"></canvas></div>
+  <div id="toastArea"></div>
+  <div id="promptBox" class="hidden"></div>
+  <div id="radioBar" class="hidden">
+    <div class="radio-station" id="radioStation">FM 101.5 • SYNTHWAVE</div>
+    <div class="radio-ticker-wrap"><div class="radio-ticker" id="radioTicker">Закатный бриз над Vice Bay • Не пропустите шоу в NEON UNICORN •</div></div>
+  </div>
+</div>
 
-    <script>
-        // --- Полифилл roundRect для старых браузеров ---
-        if (!CanvasRenderingContext2D.prototype.roundRect) {
-            CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
-                if (typeof r === 'undefined') r = 0;
-                if (typeof r === 'number') r = {tl: r, tr: r, br: r, bl: r};
-                this.beginPath();
-                this.moveTo(x + r.tl, y);
-                this.lineTo(x + w - r.tr, y);
-                this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
-                this.lineTo(x + w, y + h - r.br);
-                this.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
-                this.lineTo(x + r.bl, y + h);
-                this.quadraticCurveTo(x, y + h, x, y + h - r.bl);
-                this.lineTo(x, y + r.tl);
-                this.quadraticCurveTo(x, y, x + r.tl, y);
-                this.closePath();
-                return this;
-            };
+<!-- Мобильное управление -->
+<div id="touchControls">
+  <div id="joyZone"><div id="joyKnob"></div></div>
+  <div id="touchBtns">
+    <div class="tbtn cyan" data-act="car">F / АВТО</div>
+    <div class="tbtn amber" data-act="use">E / ДЕЙСТВ</div>
+    <div class="tbtn" data-act="fire">ОГОНЬ</div>
+    <div class="tbtn cyan" data-act="brake">РУЧНИК</div>
+  </div>
+</div>
+
+<!-- Титульник -->
+<div id="titleScreen" class="overlay">
+  <div class="logo">NEON VICE</div>
+  <div class="logo-sub">SUNSET HEIST</div>
+  <div>
+    <button class="btn magenta" id="startNewBtn">НОВАЯ ИГРА</button>
+    <button class="btn" id="continueBtn" style="display:none">ПРОДОЛЖИТЬ</button>
+  </div>
+  <div class="controls-hint">
+    <b>WASD / Стрелки</b> — движение • <b>Shift</b> — бег • <b>F</b> — машина • <b>E</b> — вход / действие<br>
+    <b>ЛКМ / Space</b> — удар / выстрел (в машине: ручник) • <b>Tab</b> — карта • <b>R</b> — радио • <b>M</b> — звук • <b>Esc</b> — пауза
+  </div>
+</div>
+
+<!-- Пауза / Карта / Настройки -->
+<div id="pauseScreen" class="overlay hidden">
+  <div class="modal-card">
+    <h2>ПАУЗА • VICE BAY</h2>
+    <canvas id="fullMapCanvas" width="320" height="320"></canvas>
+    <div class="legend">
+      <span><i class="dot" style="background:#ff2e88"></i>Клуб</span>
+      <span><i class="dot" style="background:#00e5ff"></i>Гараж</span>
+      <span><i class="dot" style="background:#2fbf71"></i>Убежище</span>
+      <span><i class="dot" style="background:#ffc857"></i>Оружие</span>
+      <span><i class="dot" style="background:#ff7a3c"></i>Закусочная</span>
+      <span><i class="dot" style="background:#ff3b5c"></i>Цель</span>
+    </div>
+    <div class="modal-item">
+      <div><div class="title">Качество графики</div><div class="desc">Тени, частицы и отражения неона</div></div>
+      <select id="qualitySel" class="btn small">
+        <option value="low">Low</option>
+        <option value="med" selected>Med</option>
+        <option value="high">High</option>
+      </select>
+    </div>
+    <div class="modal-item">
+      <div><div class="title">Сложность</div><div class="desc">Урон и агрессия полиции</div></div>
+      <select id="diffSel" class="btn small">
+        <option value="easy">Лёгкая</option>
+        <option value="normal" selected>Обычная</option>
+        <option value="hard">Жёсткая</option>
+      </select>
+    </div>
+    <div class="modal-item">
+      <div><div class="title">Громкость</div><div class="desc">Общий уровень WebAudio</div></div>
+      <input id="volSlider" type="range" min="0" max="1" step="0.05" value="0.6" style="width:120px;accent-color:#00e5ff">
+    </div>
+    <div style="text-align:center;margin-top:10px">
+      <button class="btn cyan" id="resumeBtn">ПРОДОЛЖИТЬ</button>
+      <button class="btn amber" id="restartMissionBtn">РЕСТАРТ МИССИИ</button>
+      <button class="btn magenta" id="toTitleBtn">ТИТУЛЬНИК</button>
+    </div>
+  </div>
+</div>
+
+<!-- Универсальная модалка (Клуб / Бар / Оружейная / Убежище / Брифинг) -->
+<div id="dialogModal" class="overlay hidden">
+  <div class="modal-card" id="dialogContent"></div>
+</div>
+
+<!-- Баннеры WASTED / BUSTED / PASSED / PRIVATE -->
+<div id="bannerScreen" class="overlay hidden">
+  <div class="banner-title" id="bannerTitle"></div>
+  <p id="bannerSub" style="font-size:20px;max-width:520px;margin-bottom:20px;color:#fff"></p>
+  <div id="bannerStats" style="margin-bottom:18px;font-size:16px;color:var(--sand)"></div>
+  <button class="btn magenta" id="bannerBtn">ДАЛЕЕ</button>
+</div>
+
+<div id="fadeLayer"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ==================== КОНСТАНТЫ И НАСТРОЙКИ ==================== */
+const WORLD_W = 4000, WORLD_H = 4000;
+const ROAD_W = 140, BLOCK_STEP = 560; // сетка кварталов с 2 полосами на направление
+const FIXED_DT = 1 / 60;
+const ACTIVE_RADIUS = 1200;
+const SAVE_KEY = 'neon_vice_save_v1';
+
+const COLORS = {
+  indigo: '#1a1033', indigoDeep: '#0f0820',
+  magenta: '#ff2e88', cyan: '#00e5ff',
+  orange: '#ff7a3c', amber: '#ffc857',
+  green: '#2fbf71', sand: '#f2d5a0', red: '#ff3b5c'
+};
+
+const VEHICLE_TYPES = {
+  sedan:  { name:'Седан',    w:34, h:60, maxSpd:440, accel:360, mass:1.1, hp:120, grip:6.5, colors:['#3b5998','#e6e6fa','#c0392b','#2980b9','#8e44ad'] },
+  sport:  { name:'Спорткар', w:34, h:62, maxSpd:560, accel:520, mass:0.9, hp:100, grip:7.5, colors:['#ff2e88','#00e5ff','#ff7a3c','#ffc857','#ffffff'] },
+  taxi:   { name:'Такси',    w:34, h:60, maxSpd:460, accel:390, mass:1.1, hp:130, grip:6.5, colors:['#ffc857'] },
+  pickup: { name:'Пикап',    w:38, h:70, maxSpd:420, accel:310, mass:1.7, hp:190, grip:5.5, colors:['#2fbf71','#5d6d7e','#a04000','#2e4053'] }
+};
+
+const BAR_DRINKS = [
+  { id:'mojito', name:'Закатный Мохито', price:25, heal:18, buzz:1, desc:'Освежает и слегка расслабляет' },
+  { id:'neon',   name:'Неоновый Шот',    price:40, heal:26, buzz:1, desc:'Электрик-циан в стакане' },
+  { id:'vice',   name:'Vice Космополитен', price:60, heal:38, buzz:1, desc:'Фирменный коктейль клуба' },
+  { id:'flam',   name:'Фламинго Голд',   price:90, heal:55, buzz:2, desc:'Крепкий микс для легенд' }
+];
+
+const TALK_LINES = [
+  'В эфире Vice Talk! Цены на неон снова бьют рекорды...',
+  'Полиция просит водителей не дрифтить у пляжа — ха, удачи!',
+  'Сегодня в NEON UNICORN двойное световое шоу с полуночи!',
+  'Очевидцы видели розовый спорткар, улетающий в закат...'
+];
+
+const RADIO_STATIONS = [
+  { name:'FM 101.5 • SYNTHWAVE', mode:'synth' },
+  { name:'FM 104.2 • NEON BEAT', mode:'beat' },
+  { name:'FM 98.7 • VICE TALK',  mode:'talk' }
+];
+
+const MISSIONS = [
+  {
+    id:'m1', title:'Добро пожаловать в Vice Bay',
+    brief:'Угони отмеченную машину у неон-даунтауна и доставь в гараж покраски. Копы заметят угон — оторвись или слей краску!',
+    reward:500, targetHeat:1, timer:0
+  },
+  {
+    id:'m2', title:'Розовый фламинго',
+    brief:'Зайди в кабинет менеджера клуба NEON UNICORN, забери кассу и довези её до убежища. За тобой увяжется хвост! Награда — статус VIP.',
+    reward:1000, targetHeat:2, timer:0, grantsVip:true
+  },
+  {
+    id:'m3', title:'Полночный курьер',
+    brief:'Срочная доставка через три точки города. Время ограничено, а патрули уже на взводе (2★).',
+    reward:1500, targetHeat:2, timer:105
+  },
+  {
+    id:'m4', title:'Порт и неон',
+    brief:'Проберись в порт, угони тяжёлый контейнеровоз и прорвись сквозь блокпосты (3★) до гаража.',
+    reward:2200, targetHeat:3, timer:0
+  },
+  {
+    id:'m5', title:'Закатный налёт',
+    brief:'Ограбь банк Vice Bay и уйди от облавы (4★) обратно в убежище. Время забрать куш!',
+    reward:5000, targetHeat:4, timer:0, isFinal:true
+  }
+];
+
+/* ==================== СОСТОЯНИЕ ИГРЫ ==================== */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimap');
+const miniCtx = miniCanvas.getContext('2d');
+const fullMapCanvas = document.getElementById('fullMapCanvas');
+const fullMapCtx = fullMapCanvas.getContext('2d');
+
+let viewW = window.innerWidth, viewH = window.innerHeight, dpr = 1;
+let state = 'title'; // title | play | pause | dialog | banner
+let lastTime = 0, acc = 0, hitStop = 0, slowMo = 0;
+let worldTime = 0.02 * 300; // начинаем на ярком закате
+const DAY_LEN = 300; // ~5 минут полный цикл
+
+let settings = { quality:'med', diff:'normal', vol:0.6, muted:false };
+let stats = { cashEarned:0, missionsDone:0, arrests:0, deaths:0, carsStolen:0, clubTips:0 };
+
+const input = { keys:{}, mouseX:0, mouseY:0, mouseDown:false, joyX:0, joyY:0, touchFire:false, touchBrake:false };
+const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+/* ==================== КЭШ ЗЕРНА И ПУЛ ЧАСТИЦ ==================== */
+const grainCanvas = document.createElement('canvas');
+grainCanvas.width = 128; grainCanvas.height = 128;
+{
+  const gc = grainCanvas.getContext('2d');
+  const img = gc.createImageData(128, 128);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() * 255;
+    img.data[i] = v; img.data[i+1] = v; img.data[i+2] = v; img.data[i+3] = 18;
+  }
+  gc.putImageData(img, 0, 0);
+}
+
+const MAX_PARTICLES = 260;
+const particles = Array.from({length:MAX_PARTICLES}, () => ({ active:false, x:0,y:0,vx:0,vy:0,life:0,max:1,size:3,color:'#fff',type:'dot',txt:'' }));
+const MAX_BULLETS = 80;
+const bullets = Array.from({length:MAX_BULLETS}, () => ({ active:false, x:0,y:0,vx:0,vy:0,life:0,fromPlayer:true,dmg:25 }));
+const skidMarks = []; // ограниченный кольцевой буфер
+
+function spawnParticle(x, y, vx, vy, color, size, life, type='dot', txt='') {
+  for (let i = 0; i < MAX_PARTICLES; i++) {
+    const p = particles[i];
+    if (!p.active) {
+      p.active = true; p.x = x; p.y = y; p.vx = vx; p.vy = vy;
+      p.color = color; p.size = size; p.life = life; p.max = life; p.type = type; p.txt = txt;
+      return;
+    }
+  }
+}
+function spawnBurst(x, y, color, count, spd=120, size=3, life=0.45, type='dot') {
+  const mult = settings.quality === 'low' ? 0.45 : settings.quality === 'high' ? 1.2 : 0.85;
+  const n = Math.max(2, Math.round(count * mult));
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = spd * (0.3 + Math.random() * 0.9);
+    spawnParticle(x, y, Math.cos(a)*s, Math.sin(a)*s, color, size*(0.7+Math.random()*0.6), life*(0.6+Math.random()*0.6), type);
+  }
+}
+function spawnBullet(x, y, angle, fromPlayer, dmg=28) {
+  for (let i = 0; i < MAX_BULLETS; i++) {
+    const b = bullets[i];
+    if (!b.active) {
+      b.active = true; b.x = x; b.y = y;
+      const spd = 820;
+      b.vx = Math.cos(angle)*spd; b.vy = Math.sin(angle)*spd;
+      b.life = 0.75; b.fromPlayer = fromPlayer; b.dmg = dmg;
+      return;
+    }
+  }
+}
+
+/* ==================== ЗВУК (WebAudio) ==================== */
+const audio = {
+  ctx:null, master:null, engineOsc:null, engineGain:null, sirenOsc:null, sirenGain:null,
+  clubFilter:null, clubGain:null, beachGain:null, started:false, beatStep:0, beatTimer:0,
+  sirenPhase:0, radioIdx:0, screechGain:null, screechOsc:null
+};
+
+function initAudio() {
+  if (audio.started) {
+    if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume().catch(()=>{});
+    return;
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audio.ctx = new AC();
+    audio.master = audio.ctx.createGain();
+    audio.master.gain.value = settings.muted ? 0 : settings.vol;
+    audio.master.connect(audio.ctx.destination);
+
+    // Двигатель
+    audio.engineOsc = audio.ctx.createOscillator();
+    audio.engineOsc.type = 'sawtooth';
+    audio.engineOsc.frequency.value = 55;
+    const eFilt = audio.ctx.createBiquadFilter();
+    eFilt.type = 'lowpass'; eFilt.frequency.value = 240;
+    audio.engineGain = audio.ctx.createGain();
+    audio.engineGain.gain.value = 0;
+    audio.engineOsc.connect(eFilt); eFilt.connect(audio.engineGain); audio.engineGain.connect(audio.master);
+    audio.engineOsc.start();
+
+    // Сирена
+    audio.sirenOsc = audio.ctx.createOscillator();
+    audio.sirenOsc.type = 'triangle';
+    audio.sirenGain = audio.ctx.createGain();
+    audio.sirenGain.gain.value = 0;
+    audio.sirenOsc.connect(audio.sirenGain); audio.sirenGain.connect(audio.master);
+    audio.sirenOsc.start();
+
+    // Визг шин
+    audio.screechOsc = audio.ctx.createOscillator();
+    audio.screechOsc.type = 'sawtooth';
+    audio.screechOsc.frequency.value = 620;
+    audio.screechGain = audio.ctx.createGain();
+    audio.screechGain.gain.value = 0;
+    audio.screechOsc.connect(audio.screechGain); audio.screechGain.connect(audio.master);
+    audio.screechOsc.start();
+
+    // Фильтр для клубной музыки / радио
+    audio.clubFilter = audio.ctx.createBiquadFilter();
+    audio.clubFilter.type = 'lowpass';
+    audio.clubFilter.frequency.value = 400;
+    audio.clubGain = audio.ctx.createGain();
+    audio.clubGain.gain.value = 0;
+    audio.clubFilter.connect(audio.clubGain); audio.clubGain.connect(audio.master);
+
+    audio.started = true;
+  } catch (e) {}
+}
+
+function updateMasterGain() {
+  if (!audio.master) return;
+  audio.master.gain.setTargetAtTime(settings.muted ? 0 : settings.vol, audio.ctx.currentTime, 0.04);
+}
+
+function playSfx(type) {
+  if (!audio.started || settings.muted || !audio.ctx) return;
+  const now = audio.ctx.currentTime;
+  const g = audio.ctx.createGain();
+  g.connect(audio.master);
+
+  if (type === 'shot') {
+    const o = audio.ctx.createOscillator();
+    o.type = 'square'; o.frequency.setValueAtTime(220, now); o.frequency.exponentialRampToValueAtTime(45, now+0.11);
+    g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.12);
+    o.connect(g); o.start(now); o.stop(now+0.13);
+  } else if (type === 'hit') {
+    const o = audio.ctx.createOscillator();
+    o.type = 'triangle'; o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(40, now+0.09);
+    g.gain.setValueAtTime(0.28, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.1);
+    o.connect(g); o.start(now); o.stop(now+0.11);
+  } else if (type === 'cash') {
+    [880, 1320].forEach((f, i) => {
+      const o = audio.ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(f, now + i*0.07);
+      const gg = audio.ctx.createGain();
+      gg.gain.setValueAtTime(0.16, now + i*0.07); gg.gain.exponentialRampToValueAtTime(0.001, now + i*0.07 + 0.2);
+      o.connect(gg); gg.connect(audio.master); o.start(now+i*0.07); o.stop(now+i*0.07+0.21);
+    });
+  } else if (type === 'boom') {
+    const o = audio.ctx.createOscillator();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(95, now); o.frequency.exponentialRampToValueAtTime(22, now+0.5);
+    g.gain.setValueAtTime(0.35, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.52);
+    o.connect(g); o.start(now); o.stop(now+0.55);
+  } else if (type === 'horn') {
+    const o = audio.ctx.createOscillator();
+    o.type = 'square'; o.frequency.setValueAtTime(340, now);
+    g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.18);
+    o.connect(g); o.start(now); o.stop(now+0.2);
+  } else if (type === 'pass') {
+    [523, 659, 784, 1046].forEach((f, i) => {
+      const o = audio.ctx.createOscillator(); o.type = 'triangle';
+      o.frequency.setValueAtTime(f, now + i*0.1);
+      const gg = audio.ctx.createGain();
+      gg.gain.setValueAtTime(0.18, now+i*0.1); gg.gain.exponentialRampToValueAtTime(0.001, now+i*0.1+0.35);
+      o.connect(gg); gg.connect(audio.master); o.start(now+i*0.1); o.stop(now+i*0.1+0.36);
+    });
+  }
+}
+
+// 120 BPM synthwave-бит для клуба и радио в машине
+function tickMusic(dt) {
+  if (!audio.started || settings.muted || !audio.ctx) return;
+  const inClub = interior && interior.id === 'club';
+  const inCar = !!player.vehicle;
+  const nearClub = !interior && Math.hypot(player.x - locations.club.x, player.y - locations.club.y) < 420;
+  const radioOn = inCar && RADIO_STATIONS[audio.radioIdx].mode !== 'talk';
+
+  let targetVol = 0, targetFreq = 450;
+  if (inClub) { targetVol = 0.24; targetFreq = 3200; }
+  else if (nearClub) { targetVol = 0.1 * (1 - Math.hypot(player.x - locations.club.x, player.y - locations.club.y)/420); targetFreq = 380; }
+  else if (radioOn) { targetVol = 0.13; targetFreq = 2200; }
+
+  audio.clubGain.gain.setTargetAtTime(targetVol, audio.ctx.currentTime, 0.08);
+  audio.clubFilter.frequency.setTargetAtTime(targetFreq, audio.ctx.currentTime, 0.08);
+
+  if (targetVol < 0.01) return;
+
+  audio.beatTimer += dt;
+  const stepDur = 0.25; // 8-е ноты при 120 BPM
+  if (audio.beatTimer >= stepDur) {
+    audio.beatTimer -= stepDur;
+    const s = audio.beatStep % 16;
+    const now = audio.ctx.currentTime;
+    const isBeatMode = inCar && RADIO_STATIONS[audio.radioIdx].mode === 'beat';
+
+    // Кик
+    if (s % 4 === 0 || (isBeatMode && s === 14)) {
+      const o = audio.ctx.createOscillator(), g = audio.ctx.createGain();
+      o.frequency.setValueAtTime(135, now); o.frequency.exponentialRampToValueAtTime(38, now+0.12);
+      g.gain.setValueAtTime(0.45, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.14);
+      o.connect(g); g.connect(audio.clubFilter); o.start(now); o.stop(now+0.15);
+    }
+    // Бас synthwave
+    const bassNotes = [55,55,65,55, 49,49,55,49, 44,44,49,44, 49,55,65,55];
+    const bo = audio.ctx.createOscillator(), bg = audio.ctx.createGain();
+    bo.type = 'sawtooth'; bo.frequency.setValueAtTime(bassNotes[s], now);
+    bg.gain.setValueAtTime(0.14, now); bg.gain.exponentialRampToValueAtTime(0.001, now+0.2);
+    bo.connect(bg); bg.connect(audio.clubFilter); bo.start(now); bo.stop(now+0.22);
+
+    // Арпеджио
+    if (!isBeatMode && s % 2 === 0) {
+      const arp = [220,262,330,392, 196,247,294,392];
+      const ao = audio.ctx.createOscillator(), ag = audio.ctx.createGain();
+      ao.type = 'triangle'; ao.frequency.setValueAtTime(arp[(s/2)%8], now);
+      ag.gain.setValueAtTime(0.08, now); ag.gain.exponentialRampToValueAtTime(0.001, now+0.16);
+      ao.connect(ag); ag.connect(audio.clubFilter); ao.start(now); ao.stop(now+0.18);
+    }
+    audio.beatStep++;
+  }
+}
+
+/* ==================== МИР «VICE BAY» ==================== */
+const roadCoords = [420, 980, 1540, 2100, 2660, 3220]; // вертикальные и горизонтальные дороги
+const buildings = [];
+const palms = [];
+const containers = [];
+const lights = [];
+const pickups = [];
+let clubDancers = [];
+let taxiRace = null;
+
+// Главные локации (координаты входа)
+const locations = {
+  club:      { name:'NEON UNICORN',  x:2310, y:1770, w:190, h:140, color:COLORS.magenta, label:'Клуб 21+' },
+  ammu:      { name:'AMMU-VICE',     x:1200, y:1210, w:150, h:110, color:COLORS.amber,   label:'Оружие' },
+  garage:    { name:'SPRAY GARAGE',  x:1760, y:2330, w:160, h:120, color:COLORS.cyan,    label:'Покраска ($250)' },
+  safehouse: { name:'УБЕЖИЩЕ',       x:650,  y:1210, w:160, h:120, color:COLORS.green,   label:'Миссии / Сохранение' },
+  diner:     { name:'SUNSET DINER',  x:1760, y:1210, w:140, h:110, color:COLORS.orange,  label:'Еда ($50)' },
+  hospital:  { name:'БОЛЬНИЦА',      x:1200, y:2330, w:170, h:130, color:'#ff6b81',      label:'Больница' },
+  bank:      { name:'VICE BAY BANK', x:1760, y:1770, w:190, h:140, color:'#ffd166',      label:'Банк (M5)' }
+};
+
+function generateWorld() {
+  buildings.length = 0; palms.length = 0; containers.length = 0; lights.length = 0; pickups.length = 0;
+
+  // Заполняем кварталы процедурными зданиями
+  const palette = ['#2a1a4e','#34205a','#231542','#3e2461','#1e2749','#472359'];
+  const neonCols = [COLORS.magenta, COLORS.cyan, COLORS.orange, COLORS.amber];
+
+  for (let gx = 0; gx < roadCoords.length - 1; gx++) {
+    for (let gy = 0; gy < roadCoords.length - 1; gy++) {
+      const bx0 = roadCoords[gx] + ROAD_W/2 + 28;
+      const by0 = roadCoords[gy] + ROAD_W/2 + 28;
+      const bw = BLOCK_STEP - ROAD_W - 56;
+      const bh = BLOCK_STEP - ROAD_W - 56;
+      const cx = bx0 + bw/2, cy = by0 + bh/2;
+
+      // Проверяем, не занят ли квартал спец-локацией
+      const loc = Object.values(locations).find(l => l.x > bx0 && l.x < bx0+bw && l.y > by0 && l.y < by0+bh);
+      if (loc) {
+        buildings.push({
+          x: loc.x - loc.w/2, y: loc.y - loc.h/2, w: loc.w, h: loc.h,
+          height: 28 + (loc === locations.bank ? 22 : 10),
+          color: loc === locations.club ? '#2c1045' : '#281d45',
+          neon: loc.color, sign: loc.name, isSpecial: true
+        });
+        continue;
+      }
+
+      // Порт (юг) — контейнеры
+      if (gy === roadCoords.length - 2) {
+        const contCols = [COLORS.orange, COLORS.cyan, COLORS.green, COLORS.magenta, '#d64545'];
+        for (let i = 0; i < 6; i++) {
+          containers.push({
+            x: bx0 + 20 + (i%3)*110, y: by0 + 40 + Math.floor(i/3)*130,
+            w: 88, h: 40, color: contCols[(gx*3+i)%contCols.length]
+          });
         }
+        continue;
+      }
 
-        // --- Инициализация холста ---
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-        const hud = document.getElementById('status-hud');
-        const dynamicControls = document.getElementById('dynamic-controls');
-        const menuOverlay = document.getElementById('menu-overlay');
-
-        // --- ЗВУКОВОЙ ДВИЖОК (Web Audio API + SpeechSynthesis) ---
-        let audioCtx = null;
-        function getAudioContext() {
-            if (!audioCtx) {
-                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                if (AudioContextClass) {
-                    audioCtx = new AudioContextClass();
-                }
-            }
-            if (audioCtx && audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
-            return audioCtx;
+      // Пляж (восток) — меньше зданий, больше пальм
+      if (gx === roadCoords.length - 2) {
+        for (let i = 0; i < 4; i++) {
+          palms.push({ x: bx0 + 40 + Math.random()*(bw-80), y: by0 + 40 + Math.random()*(bh-80), r: 22 + Math.random()*10 });
         }
+        continue;
+      }
 
-        // Синтез речи (Озвучка реальными голосами)
-        function speakVoice(text, pitch = 1.0, rate = 1.1) {
-            if (!('speechSynthesis' in window)) return;
-            window.speechSynthesis.cancel(); // Сброс очереди
-            const u = new SpeechSynthesisUtterance(text);
-            u.lang = 'ru-RU';
-            u.pitch = pitch;
-            u.rate = rate;
-            u.volume = 1.0;
-            window.speechSynthesis.speak(u);
+      // Обычные кварталы: 2 здания с промежутками
+      const isDowntown = (gx >= 1 && gx <= 3 && gy >= 1 && gy <= 3);
+      const tall = isDowntown ? 38 + Math.random()*44 : 18 + Math.random()*18;
+      buildings.push({
+        x: bx0 + 8, y: by0 + 8, w: bw*0.44, h: bh*0.86,
+        height: tall, color: palette[(gx+gy)%palette.length],
+        neon: isDowntown ? neonCols[(gx*2+gy)%neonCols.length] : null,
+        sign: ''
+      });
+      buildings.push({
+        x: bx0 + bw*0.52, y: by0 + 8, w: bw*0.42, h: bh*0.82,
+        height: tall * (0.75 + Math.random()*0.4), color: palette[(gx+gy+2)%palette.length],
+        neon: isDowntown && Math.random()>0.35 ? neonCols[(gx+gy+1)%neonCols.length] : null,
+        sign: ''
+      });
+    }
+  }
+
+  // Пальмы вдоль пляжа (восток от x=3340)
+  for (let y = 260; y < WORLD_H - 260; y += 130) {
+    palms.push({ x: 3380 + Math.random()*160, y: y + (Math.random()*40-20), r: 24 + Math.random()*12 });
+  }
+
+  // Перекрёстки со светофорами
+  for (let ix = 0; ix < roadCoords.length; ix++) {
+    for (let iy = 0; iy < roadCoords.length; iy++) {
+      lights.push({ x: roadCoords[ix], y: roadCoords[iy], phaseOffset: (ix+iy)*2.1 });
+    }
+  }
+
+  // Кошельки на тротуарах (случайные события)
+  for (let i = 0; i < 14; i++) {
+    const rx = roadCoords[Math.floor(Math.random()*roadCoords.length)];
+    const ry = 500 + Math.random()*2800;
+    pickups.push({ x: rx + (Math.random()>0.5 ? 92 : -92), y: ry, val: 25 + Math.floor(Math.random()*75), active:true });
+  }
+
+  // Танцовщицы клуба (3 шеста на главной сцене, стилизованные силуэты в сценических костюмах)
+  clubDancers = [
+    { name:'Рокси',   poleX:620, poleY:260, phase:0,   color:COLORS.magenta, line:'Спасибо, дорогой! Люблю неон и щедрых гостей!' },
+    { name:'Селеста', poleX:800, poleY:240, phase:2.1, color:COLORS.cyan,    line:'Вау, вот это энергия! Зажигаем эту ночь!' },
+    { name:'Лекси',   poleX:980, poleY:260, phase:4.2, color:COLORS.amber,   line:'Ты знаешь толк в хорошем шоу, красавчик!' }
+  ];
+}
+
+function getDistrict(x, y) {
+  if (x > 3300) return 'СОЛНЕЧНЫЙ ПЛЯЖ';
+  if (y > 2700) return 'ПОРТ VICE BAY';
+  if (x < 1050 && y < 2200) return 'СПАЛЬНЫЙ РАЙОН';
+  if (x < 400 || y < 400 || y > 3500) return 'КОЛЬЦЕВАЯ ТРАССА';
+  return 'НЕОН-ДАУНТАУН';
+}
+
+function getLightGreenNS(light) {
+  const cycle = ((worldTime + light.phaseOffset) % 12);
+  if (cycle < 5) return 'ns';
+  if (cycle < 6) return 'yellow';
+  if (cycle < 11) return 'ew';
+  return 'yellow';
+}
+
+/* ==================== ИГРОК, ИНТЕРЬЕР, СОСТОЯНИЕ ==================== */
+const player = {
+  x: 1850, y: 1940, angle: 0, vx:0, vy:0,
+  hp: 100, maxHp: 100, armor: 50, maxArmor: 100,
+  money: 500, hasPistol: false, ammo: 0,
+  vip: false, clubTips: 0, freeDrink: false, clubRep: 0,
+  drunkTimer: 0, regenTimer: 0,
+  vehicle: null, fireCd: 0, punchAnim: 0, walkPhase: 0,
+  wanted: 0, heat: 0, escapeTimer: 0, bustedTimer: 0,
+  spotted: false, activeMission: null, completedMissions: [],
+  enterAnim: 0, nearInteract: null, lastSafeX: 1850, lastSafeY: 1940
+};
+
+let interior = null; // null = город; { id:'club', w:1600, h:1000, returnX, returnY }
+let missionData = null;
+const camera = { x: player.x, y: player.y, shake: 0, lookX: 0, lookY: 0 };
+
+const vehicles = [];
+const peds = [];
+const cops = [];
+const roadblocks = [];
+
+function spawnVehicles() {
+  vehicles.length = 0;
+  const types = ['sedan','sport','taxi','pickup'];
+  for (let i = 0; i < 24; i++) {
+    const horiz = i % 2 === 0;
+    const rc = roadCoords[i % roadCoords.length];
+    const lane = (i % 4 < 2) ? 35 : -35;
+    const t = types[i % types.length];
+    const spec = VEHICLE_TYPES[t];
+    const x = horiz ? 500 + Math.random()*2700 : rc + lane;
+    const y = horiz ? rc + lane : 500 + Math.random()*2700;
+    vehicles.push({
+      id: i, type: t, x, y,
+      angle: horiz ? (lane>0 ? 0 : Math.PI) : (lane>0 ? -Math.PI/2 : Math.PI/2),
+      speed: 140 + Math.random()*60, hp: spec.hp, maxHp: spec.hp,
+      color: spec.colors[Math.floor(Math.random()*spec.colors.length)],
+      isTraffic: true, horiz, dir: lane>0 ? 1 : -1,
+      isCop: false, dead: false, missionTag: '', honkCd: 0, drift: 0
+    });
+  }
+}
+
+function spawnPeds() {
+  peds.length = 0;
+  const shirts = ['#ff2e88','#00e5ff','#ffc857','#2fbf71','#ffffff','#ff7a3c','#9b59b6','#f2d5a0'];
+  for (let i = 0; i < 80; i++) {
+    const rx = roadCoords[i % roadCoords.length];
+    const side = Math.random()>0.5 ? 92 : -92;
+    const vert = Math.random() > 0.35;
+    const x = vert ? rx + side : 500 + Math.random()*2800;
+    const y = vert ? 500 + Math.random()*2800 : rx + side;
+    peds.push({
+      x, y, vx:0, vy:0, angle: Math.random()*Math.PI*2,
+      dir: Math.random()>0.5 ? 1 : -1, vert,
+      color: shirts[i % shirts.length], panic: 0, dead: false,
+      respawn: 0, walkPhase: Math.random()*6
+    });
+  }
+}
+
+function spawnCopCar(nearX, nearY) {
+  if (cops.length >= 2 + player.wanted) return;
+  const a = Math.random() * Math.PI * 2;
+  const dist = 700 + Math.random()*250;
+  const x = clamp(nearX + Math.cos(a)*dist, 260, WORLD_W - 260);
+  const y = clamp(nearY + Math.sin(a)*dist, 260, WORLD_H - 260);
+  cops.push({
+    x, y, angle: a + Math.PI, speed: 0, hp: 130, dead: false,
+    shootCd: 0.8 + Math.random(), siren: 0
+  });
+}
+
+function ensureRoadblocks() {
+  if (player.wanted >= 3 && roadblocks.length < 2 && !interior) {
+    const a = player.vehicle ? player.vehicle.angle : player.angle;
+    const rx = clamp(player.x + Math.cos(a)*580, 400, WORLD_W - 400);
+    const ry = clamp(player.y + Math.sin(a)*580, 400, WORLD_H - 400);
+    roadblocks.push({ x: rx, y: ry, angle: a + Math.PI/2, hp: 100 });
+  } else if (player.wanted < 3) {
+    roadblocks.length = 0;
+  }
+}
+
+/* ==================== УТИЛИТЫ ==================== */
+function clamp(v, min, max) { return v < min ? min : v > max ? max : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function angleDiff(a, b) {
+  let d = (b - a + Math.PI) % (Math.PI*2) - Math.PI;
+  return d < -Math.PI ? d + Math.PI*2 : d;
+}
+function rectHit(px, py, r, bx, by, bw, bh) {
+  const cx = clamp(px, bx, bx+bw), cy = clamp(py, by, by+bh);
+  return Math.hypot(px-cx, py-cy) < r;
+}
+function addHeat(amount) {
+  player.heat = Math.min(5, player.heat + amount * (settings.diff==='hard' ? 1.25 : settings.diff==='easy' ? 0.75 : 1));
+  const newStars = Math.min(5, Math.floor(player.heat + 0.01));
+  if (newStars > player.wanted) {
+    player.wanted = newStars;
+    player.escapeTimer = 0;
+    toast(`РОЗЫСК: ${'★'.repeat(player.wanted)}`, COLORS.amber);
+  }
+}
+function setWanted(stars) {
+  player.wanted = stars; player.heat = stars; player.escapeTimer = 0;
+  if (stars === 0) { cops.length = 0; roadblocks.length = 0; }
+}
+
+function toast(msg, color = COLORS.cyan) {
+  const area = document.getElementById('toastArea');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.style.borderLeftColor = color;
+  el.textContent = msg;
+  area.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2800);
+}
+
+function doFade(cb) {
+  const f = document.getElementById('fadeLayer');
+  f.classList.add('on');
+  setTimeout(() => {
+    cb();
+    setTimeout(() => f.classList.remove('on'), 120);
+  }, 340);
+}
+
+/* ==================== СОХРАНЕНИЕ ==================== */
+function saveGame() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      money: player.money, hasPistol: player.hasPistol, ammo: player.ammo,
+      vip: player.vip, clubTips: player.clubTips, freeDrink: player.freeDrink,
+      completedMissions: player.completedMissions, stats, settings
+    }));
+  } catch (e) {}
+}
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) { return null; }
+}
+function applySave(data) {
+  if (!data) return;
+  player.money = data.money ?? 500;
+  player.hasPistol = !!data.hasPistol;
+  player.ammo = data.ammo ?? 0;
+  player.vip = !!data.vip;
+  player.clubTips = data.clubTips ?? 0;
+  player.freeDrink = !!data.freeDrink;
+  player.completedMissions = Array.isArray(data.completedMissions) ? data.completedMissions : [];
+  if (data.stats) Object.assign(stats, data.stats);
+  if (data.settings) Object.assign(settings, data.settings);
+}
+
+/* ==================== МИССИИ ==================== */
+function openMissionBoard() {
+  const el = document.getElementById('dialogContent');
+  let html = `<h2>УБЕЖИЩЕ • МИССИИ</h2><p>Выберите контракт или сохраните прогресс.</p>`;
+  MISSIONS.forEach(m => {
+    const done = player.completedMissions.includes(m.id);
+    html += `<div class="modal-item">
+      <div>
+        <div class="title">${done ? '✓ ' : ''}${m.title} <span style="color:var(--green)">$${m.reward}</span></div>
+        <div class="desc">${m.brief}</div>
+      </div>
+      <button class="btn small ${done ? 'amber' : 'magenta'}" onclick="window._startMission('${m.id}')">${done ? 'ПОВТОР' : 'СТАРТ'}</button>
+    </div>`;
+  });
+  html += `<div style="margin-top:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+    <button class="btn small cyan" onclick="window._saveNow()">СОХРАНИТЬ</button>
+    <button class="btn small" onclick="window._closeDialog()">ЗАКРЫТЬ</button>
+  </div>`;
+  el.innerHTML = html;
+  openDialog();
+}
+
+window._startMission = (id) => {
+  const m = MISSIONS.find(x => x.id === id);
+  if (!m) return;
+  closeDialog();
+  if (interior) exitInterior(false);
+  player.activeMission = m;
+  setWanted(0);
+  missionData = { step: 0, timer: m.timer || 0, targetX: 0, targetY: 0, vehicle: null, checkpoints: [] };
+
+  if (m.id === 'm1') {
+    const v = {
+      id: 901, type:'sport', x: 1850, y: 1580, angle: 0, speed:0,
+      hp:140, maxHp:140, color:COLORS.magenta, isTraffic:false, isCop:false, dead:false, missionTag:'m1_car'
+    };
+    vehicles.push(v);
+    missionData.vehicle = v;
+    missionData.targetX = v.x; missionData.targetY = v.y;
+    missionData.hint = 'Угони розовый спорткар';
+  } else if (m.id === 'm2') {
+    missionData.targetX = locations.club.x; missionData.targetY = locations.club.y + 92;
+    missionData.hint = 'Зайди в NEON UNICORN → кабинет менеджера';
+  } else if (m.id === 'm3') {
+    missionData.checkpoints = [
+      { x: 2660, y: 1540 }, { x: 2100, y: 2660 }, { x: 980, y: 2100 }
+    ];
+    missionData.targetX = missionData.checkpoints[0].x;
+    missionData.targetY = missionData.checkpoints[0].y;
+    missionData.hint = 'Доставка: точка 1/3';
+    setWanted(2);
+  } else if (m.id === 'm4') {
+    const v = {
+      id: 904, type:'pickup', x: 1540, y: 3000, angle: -Math.PI/2, speed:0,
+      hp:260, maxHp:260, color:COLORS.orange, isTraffic:false, isCop:false, dead:false, missionTag:'m4_truck'
+    };
+    vehicles.push(v);
+    missionData.vehicle = v;
+    missionData.targetX = v.x; missionData.targetY = v.y;
+    missionData.hint = 'Угони контейнеровоз в порту';
+  } else if (m.id === 'm5') {
+    missionData.targetX = locations.bank.x; missionData.targetY = locations.bank.y + 95;
+    missionData.hint = 'Доберись до банка Vice Bay';
+  }
+  toast(`МИССИЯ: ${m.title}`, COLORS.amber);
+};
+
+function completeMission() {
+  const m = player.activeMission;
+  if (!m) return;
+  player.money += m.reward;
+  stats.cashEarned += m.reward;
+  stats.missionsDone++;
+  if (!player.completedMissions.includes(m.id)) player.completedMissions.push(m.id);
+  if (m.grantsVip) player.vip = true;
+  player.activeMission = null; missionData = null;
+  setWanted(0);
+  slowMo = 0.5;
+  playSfx('pass');
+  saveGame();
+
+  const extra = m.grantsVip ? ' • Открыт статус VIP в NEON UNICORN!' : '';
+  const statsHtml = m.isFinal
+    ? `Выполнено миссий: ${stats.missionsDone} • Заработано: $${stats.cashEarned} • Угонов: ${stats.carsStolen} • Чаевых в клубе: $${stats.clubTips}`
+    : '';
+  showBanner('MISSION PASSED', 'passed', `${m.title} — награда $${m.reward}${extra}`, statsHtml, m.isFinal ? 'СВОБОДНАЯ ИГРА' : 'ДАЛЕЕ');
+}
+
+function failMission(reason) {
+  player.activeMission = null; missionData = null;
+  toast(`ПРОВАЛ: ${reason}`, COLORS.red);
+}
+
+function updateMission(dt) {
+  if (!player.activeMission || !missionData) return;
+  const m = player.activeMission;
+
+  if (missionData.timer > 0) {
+    missionData.timer -= dt;
+    if (missionData.timer <= 0) { failMission('Время вышло'); return; }
+  }
+
+  if (m.id === 'm1') {
+    if (missionData.step === 0 && player.vehicle === missionData.vehicle) {
+      missionData.step = 1;
+      missionData.targetX = locations.garage.x; missionData.targetY = locations.garage.y + 82;
+      missionData.hint = 'Доставь спорткар в гараж (уйди от 1★)';
+      setWanted(1);
+    } else if (missionData.step === 1 && !interior) {
+      if (Math.hypot(player.x - locations.garage.x, player.y - (locations.garage.y+82)) < 95 && player.vehicle === missionData.vehicle) {
+        completeMission();
+      }
+    }
+  } else if (m.id === 'm2') {
+    if (missionData.step === 1 && !interior) {
+      missionData.targetX = locations.safehouse.x; missionData.targetY = locations.safehouse.y + 82;
+      missionData.hint = 'Отвези кассу в убежище (2★)';
+      if (Math.hypot(player.x - missionData.targetX, player.y - missionData.targetY) < 90) completeMission();
+    }
+  } else if (m.id === 'm3' && !interior) {
+    if (Math.hypot(player.x - missionData.targetX, player.y - missionData.targetY) < 90) {
+      missionData.step++;
+      playSfx('cash');
+      if (missionData.step >= missionData.checkpoints.length) {
+        completeMission();
+      } else {
+        const cp = missionData.checkpoints[missionData.step];
+        missionData.targetX = cp.x; missionData.targetY = cp.y;
+        missionData.hint = `Доставка: точка ${missionData.step+1}/3`;
+      }
+    }
+  } else if (m.id === 'm4') {
+    if (missionData.step === 0 && player.vehicle === missionData.vehicle) {
+      missionData.step = 1;
+      missionData.targetX = locations.garage.x; missionData.targetY = locations.garage.y + 82;
+      missionData.hint = 'Прорвись к гаражу (3★)';
+      setWanted(3);
+    } else if (missionData.step === 1 && !interior) {
+      if (Math.hypot(player.x - missionData.targetX, player.y - missionData.targetY) < 100 && player.vehicle === missionData.vehicle) {
+        completeMission();
+      }
+    }
+  } else if (m.id === 'm5' && !interior) {
+    if (missionData.step === 0 && Math.hypot(player.x - missionData.targetX, player.y - missionData.targetY) < 95) {
+      missionData.step = 1;
+      missionData.targetX = locations.safehouse.x; missionData.targetY = locations.safehouse.y + 82;
+      missionData.hint = 'Куш взят! Беги в убежище (4★)';
+      setWanted(4); playSfx('cash');
+      spawnBurst(player.x, player.y, COLORS.green, 24, 180, 5, 0.7, 'bill');
+    } else if (missionData.step === 1 && Math.hypot(player.x - missionData.targetX, player.y - missionData.targetY) < 95) {
+      completeMission();
+    }
+  }
+}
+
+/* ==================== ИНТЕРЬЕР КЛУБА «NEON UNICORN» ==================== */
+function enterClub() {
+  if (player.vip) {
+    doFade(() => {
+      interior = { id:'club', w:1600, h:1000, returnX: locations.club.x, returnY: locations.club.y + 100 };
+      player.x = 800; player.y = 870; player.vehicle = null;
+      toast('Добро пожаловать, VIP-гость!', COLORS.amber);
+    });
+    return;
+  }
+  const el = document.getElementById('dialogContent');
+  el.innerHTML = `<h2>NEON UNICORN • ВХОД 21+</h2>
+    <p>Вышибала оглядывает тебя под неоновым светом:</p>
+    <p style="color:var(--sand);font-style:italic">«Всё по-взрослому, вход строго 21+. Вход — $20 (или бесплатно по статусу VIP после миссии "Розовый фламинго"). Внутри не дебоширить!»</p>
+    <div style="text-align:right">
+      <button class="btn small" onclick="window._closeDialog()">УЙТИ</button>
+      <button class="btn small magenta" onclick="window._confirmClubEnter()">ВОЙТИ ($20)</button>
+    </div>`;
+  openDialog();
+}
+window._confirmClubEnter = () => {
+  if (player.money < 20) { toast('Не хватает денег на вход ($20)', COLORS.red); return; }
+  player.money -= 20; playSfx('cash');
+  closeDialog();
+  doFade(() => {
+    interior = { id:'club', w:1600, h:1000, returnX: locations.club.x, returnY: locations.club.y + 100 };
+    player.x = 800; player.y = 870; player.vehicle = null;
+    toast('Вы в NEON UNICORN • Подойди к сцене, бару или приват-коридору', COLORS.magenta);
+  });
+};
+
+function exitInterior(kicked=false) {
+  if (!interior) return;
+  const rx = interior.returnX, ry = interior.returnY;
+  doFade(() => {
+    interior = null;
+    player.x = rx; player.y = ry;
+    if (kicked) {
+      player.hp = Math.max(15, player.hp - 10);
+      toast('Вышибала вышвырнул тебя на улицу!', COLORS.red);
+    }
+  });
+}
+
+function openStageTipMenu() {
+  const d = clubDancers[1];
+  const el = document.getElementById('dialogContent');
+  el.innerHTML = `<h2>СЦЕНА • ЧАЕВЫЕ</h2>
+    <p>Ты сидишь в первом ряду у главной сцены. Репутация в клубе: <b style="color:var(--amber)">${player.clubRep}</b></p>
+    <p style="font-size:14px;color:var(--sand)">3 раза дать чаевые → купон на бесплатный коктейль (${player.freeDrink ? 'ЕСТЬ КУПОН!' : `${player.clubTips % 3}/3`}).</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0">
+      <button class="btn amber" onclick="window._giveTip(10)">ЧАЕВЫЕ $10</button>
+      <button class="btn cyan" onclick="window._giveTip(50)">ЧАЕВЫЕ $50</button>
+      <button class="btn magenta" onclick="window._giveTip(100)">ЧАЕВЫЕ $100</button>
+    </div>
+    <div style="text-align:right"><button class="btn small" onclick="window._closeDialog()">ВСТАТЬ</button></div>`;
+  openDialog();
+}
+window._giveTip = (amt) => {
+  if (player.money < amt) { toast('Не хватает наличных!', COLORS.red); return; }
+  player.money -= amt;
+  stats.clubTips += amt;
+  player.clubTips++;
+  player.clubRep += Math.max(1, Math.floor(amt/10));
+  playSfx('cash');
+  const d = clubDancers[Math.floor(Math.random()*clubDancers.length)];
+  spawnBurst(d.poleX, d.poleY, COLORS.magenta, 12, 95, 6, 0.9, 'heart');
+  spawnBurst(player.x, player.y, COLORS.green, 8, 90, 4, 0.6, 'bill');
+  toast(`${d.name}: «${d.line}»`, d.color);
+  if (player.clubTips % 3 === 0) {
+    player.freeDrink = true;
+    toast('БОНУС: купон на бесплатный коктейль в баре!', COLORS.amber);
+  }
+  openStageTipMenu();
+};
+
+function openBarMenu() {
+  const el = document.getElementById('dialogContent');
+  let html = `<h2>БАР • NEON UNICORN</h2>
+    <p>${player.freeDrink ? '<b style="color:var(--amber)">У вас есть купон на 1 бесплатный коктейль!</b>' : 'Напитки восстанавливают здоровье. После 3-го — весёлое опьянение на 30с.'}</p>`;
+  BAR_DRINKS.forEach(dr => {
+    const costTxt = player.freeDrink ? 'БЕСПЛАТНО' : `$${dr.price}`;
+    html += `<div class="modal-item">
+      <div><div class="title">${dr.name} <span style="color:var(--green)">+${dr.heal} HP</span></div>
+      <div class="desc">${dr.desc}</div></div>
+      <button class="btn small cyan" onclick="window._buyDrink('${dr.id}')">${costTxt}</button>
+    </div>`;
+  });
+  html += `<div style="text-align:right;margin-top:8px"><button class="btn small" onclick="window._closeDialog()">ЗАКРЫТЬ</button></div>`;
+  el.innerHTML = html;
+  openDialog();
+}
+window._drinksCount = 0;
+window._buyDrink = (id) => {
+  const dr = BAR_DRINKS.find(x => x.id === id);
+  if (!dr) return;
+  if (player.freeDrink) {
+    player.freeDrink = false;
+    toast(`Использован купон: ${dr.name}!`, COLORS.amber);
+  } else {
+    if (player.money < dr.price) { toast('Не хватает денег!', COLORS.red); return; }
+    player.money -= dr.price;
+  }
+  player.hp = Math.min(player.maxHp, player.hp + dr.heal);
+  window._drinksCount = (window._drinksCount || 0) + dr.buzz;
+  playSfx('cash');
+  if (window._drinksCount >= 3) {
+    player.drunkTimer = 30;
+    window._drinksCount = 0;
+    toast('Ого! Голова идёт кругом... (30 сек)', COLORS.magenta);
+  } else {
+    toast(`Выпито: ${dr.name} (+${dr.heal} HP)`, COLORS.green);
+  }
+  openBarMenu();
+};
+
+function startPrivateDance() {
+  if (player.money < 200) { toast('Приватный танец стоит $200', COLORS.red); return; }
+  player.money -= 200;
+  playSfx('cash');
+  doFade(() => {
+    worldTime = (worldTime + 18) % DAY_LEN;
+    player.regenTimer = 35;
+    player.hp = Math.min(player.maxHp, player.hp + 35);
+    showBanner('PRIVATE DANCE', 'private-neon', 'Время пролетело незаметно... Вы отдохнули и получили регенерацию здоровья на 35 сек.', '', 'ВЕРНУТЬСЯ В ЗАЛ');
+  });
+}
+
+/* ==================== МАГАЗИНЫ (ОРУЖИЕ / ЗАКУСОЧНАЯ / ГАРАЖ) ==================== */
+function openAmmuMenu() {
+  const el = document.getElementById('dialogContent');
+  el.innerHTML = `<h2>AMMU-VICE</h2><p>Экипировка для серьёзных дел в Vice Bay.</p>
+    <div class="modal-item">
+      <div><div class="title">Пистолет 9мм + 36 патронов</div><div class="desc">Быстрая стрельба на ЛКМ / Space</div></div>
+      <button class="btn small amber" onclick="window._buyGun()">${player.hasPistol ? 'КУПЛЕНО' : '$250'}</button>
+    </div>
+    <div class="modal-item">
+      <div><div class="title">Патроны (+24)</div><div class="desc">Сейчас: ${player.ammo}</div></div>
+      <button class="btn small cyan" onclick="window._buyAmmo()">$60</button>
+    </div>
+    <div class="modal-item">
+      <div><div class="title">Бронежилет</div><div class="desc">Полная броня (100)</div></div>
+      <button class="btn small cyan" onclick="window._buyArmor()">$180</button>
+    </div>
+    <div style="text-align:right"><button class="btn small" onclick="window._closeDialog()">ВЫЙТИ</button></div>`;
+  openDialog();
+}
+window._buyGun = () => {
+  if (player.hasPistol) return;
+  if (player.money < 250) return toast('Не хватает денег ($250)', COLORS.red);
+  player.money -= 250; player.hasPistol = true; player.ammo += 36; playSfx('cash');
+  toast('Пистолет куплен!', COLORS.amber); openAmmuMenu();
+};
+window._buyAmmo = () => {
+  if (!player.hasPistol) return toast('Сначала купи пистолет', COLORS.red);
+  if (player.money < 60) return toast('Не хватает денег ($60)', COLORS.red);
+  player.money -= 60; player.ammo += 24; playSfx('cash');
+  openAmmuMenu();
+};
+window._buyArmor = () => {
+  if (player.money < 180) return toast('Не хватает денег ($180)', COLORS.red);
+  player.money -= 180; player.armor = player.maxArmor; playSfx('cash');
+  toast('Броня восстановлена!', COLORS.cyan); openAmmuMenu();
+};
+
+function useGarage() {
+  if (player.money < 250) return toast('Покраска стоит $250', COLORS.red);
+  player.money -= 250; playSfx('cash');
+  if (player.vehicle) {
+    player.vehicle.hp = player.vehicle.maxHp;
+    const cols = VEHICLE_TYPES[player.vehicle.type].colors;
+    player.vehicle.color = cols[Math.floor(Math.random()*cols.length)];
+  }
+  const newW = Math.max(0, player.wanted - 2);
+  setWanted(newW);
+  spawnBurst(player.x, player.y, COLORS.cyan, 18, 120, 4, 0.5);
+  toast('Машина перекрашена! Розыск снижен.', COLORS.cyan);
+}
+
+function useDiner() {
+  if (player.money < 50) return toast('Обед стоит $50', COLORS.red);
+  player.money -= 50; playSfx('cash');
+  player.hp = player.maxHp;
+  toast('Сытный закатный бургер! HP 100%', COLORS.green);
+}
+
+/* ==================== МОДАЛКИ / БАННЕРЫ ==================== */
+function openDialog() { state = 'dialog'; document.getElementById('dialogModal').classList.remove('hidden'); }
+function closeDialog() { document.getElementById('dialogModal').classList.add('hidden'); state = 'play'; }
+window._closeDialog = closeDialog;
+window._saveNow = () => { saveGame(); toast('Игра сохранена!', COLORS.green); };
+
+function showBanner(title, cls, sub, statsTxt, btnText) {
+  state = 'banner';
+  const el = document.getElementById('bannerScreen');
+  document.getElementById('bannerTitle').textContent = title;
+  document.getElementById('bannerTitle').className = 'banner-title ' + cls;
+  document.getElementById('bannerSub').textContent = sub;
+  document.getElementById('bannerStats').textContent = statsTxt;
+  document.getElementById('bannerBtn').textContent = btnText;
+  el.classList.remove('hidden');
+}
+
+function triggerWasted() {
+  stats.deaths++;
+  player.money = Math.max(0, player.money - 100);
+  if (player.activeMission) failMission('Потеря сознания');
+  setWanted(0);
+  player.vehicle = null; interior = null;
+  player.hp = player.maxHp; player.drunkTimer = 0;
+  player.x = locations.hospital.x; player.y = locations.hospital.y + 98;
+  playSfx('boom');
+  showBanner('WASTED', 'wasted', 'Вы очнулись у больницы Vice Bay. Лечение: −$100.', '', 'ВОССТАНОВИТЬСЯ');
+}
+function triggerBusted() {
+  stats.arrests++;
+  player.money = Math.max(0, player.money - 150);
+  player.hasPistol = false; player.ammo = 0;
+  if (player.activeMission) failMission('Арестован');
+  setWanted(0);
+  player.vehicle = null; interior = null;
+  player.hp = player.maxHp;
+  player.x = locations.hospital.x + 120; player.y = locations.hospital.y + 98;
+  showBanner('BUSTED', 'busted', 'Полиция конфисковала оружие и выписала штраф −$150.', '', 'НА СВОБОДУ');
+}
+
+/* ==================== УПРАВЛЕНИЕ ==================== */
+window.addEventListener('keydown', e => {
+  initAudio();
+  const code = e.code;
+  input.keys[code] = true;
+
+  if (code === 'Enter' && state === 'title') { startNewOrContinue(false); return; }
+  if (code === 'KeyM') { toggleMute(); return; }
+
+  if (state === 'play') {
+    if (code === 'Escape' || code === 'Tab') { e.preventDefault(); togglePause(); }
+    else if (code === 'KeyF') tryToggleVehicle();
+    else if (code === 'KeyE') tryInteract();
+    else if (code === 'KeyR' && player.vehicle) switchRadio();
+  } else if (state === 'pause' && (code === 'Escape' || code === 'Tab')) {
+    e.preventDefault(); togglePause();
+  } else if (state === 'dialog' && code === 'Escape') {
+    closeDialog();
+  }
+});
+window.addEventListener('keyup', e => { input.keys[e.code] = false; });
+window.addEventListener('mousemove', e => { input.mouseX = e.clientX; input.mouseY = e.clientY; });
+window.addEventListener('mousedown', e => { if (e.button === 0 && state === 'play') { initAudio(); input.mouseDown = true; } });
+window.addEventListener('mouseup', () => { input.mouseDown = false; });
+
+// Пауза при потере фокуса вкладки
+window.addEventListener('blur', () => {
+  if (state === 'play') togglePause();
+  Object.keys(input.keys).forEach(k => input.keys[k] = false);
+  input.mouseDown = false;
+});
+
+function toggleMute() {
+  settings.muted = !settings.muted;
+  updateMasterGain();
+  const b = document.getElementById('muteBtn');
+  b.textContent = settings.muted ? '🔇' : '🔊';
+  b.classList.toggle('muted', settings.muted);
+}
+
+function switchRadio() {
+  audio.radioIdx = (audio.radioIdx + 1) % RADIO_STATIONS.length;
+  const st = RADIO_STATIONS[audio.radioIdx];
+  document.getElementById('radioStation').textContent = st.name;
+  document.getElementById('radioTicker').textContent = st.mode === 'talk'
+    ? TALK_LINES.join('  •  ')
+    : `Сейчас в эфире: ${st.name} • Нажми R чтобы переключить`;
+  toast(`Радио: ${st.name}`, COLORS.magenta);
+}
+
+function togglePause() {
+  if (state === 'play') {
+    state = 'pause';
+    document.getElementById('pauseScreen').classList.remove('hidden');
+    drawFullMap();
+  } else if (state === 'pause') {
+    state = 'play';
+    document.getElementById('pauseScreen').classList.add('hidden');
+  }
+}
+
+// Тач-управление
+if (isTouch) {
+  document.getElementById('touchControls').classList.add('active');
+  const joy = document.getElementById('joyZone');
+  const knob = document.getElementById('joyKnob');
+  let jActive = false, jx0 = 0, jy0 = 0;
+  joy.addEventListener('touchstart', e => {
+    initAudio(); jActive = true;
+    const r = joy.getBoundingClientRect();
+    jx0 = r.left + r.width/2; jy0 = r.top + r.height/2;
+  }, {passive:true});
+  joy.addEventListener('touchmove', e => {
+    if (!jActive) return;
+    const t = e.touches[0];
+    const dx = t.clientX - jx0, dy = t.clientY - jy0;
+    const d = Math.min(45, Math.hypot(dx, dy));
+    const a = Math.atan2(dy, dx);
+    knob.style.transform = `translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px)`;
+    input.joyX = Math.cos(a)*(d/45); input.joyY = Math.sin(a)*(d/45);
+  }, {passive:true});
+  const jEnd = () => { jActive = false; input.joyX = 0; input.joyY = 0; knob.style.transform = 'translate(0,0)'; };
+  joy.addEventListener('touchend', jEnd); joy.addEventListener('touchcancel', jEnd);
+
+  document.querySelectorAll('.tbtn').forEach(btn => {
+    const act = btn.dataset.act;
+    btn.addEventListener('touchstart', e => {
+      e.preventDefault(); initAudio();
+      if (act === 'car') tryToggleVehicle();
+      else if (act === 'use') tryInteract();
+      else if (act === 'fire') input.touchFire = true;
+      else if (act === 'brake') input.touchBrake = true;
+    });
+    btn.addEventListener('touchend', () => {
+      if (act === 'fire') input.touchFire = false;
+      if (act === 'brake') input.touchBrake = false;
+    });
+  });
+}
+
+/* ==================== ДЕЙСТВИЯ: МАШИНА / ВЗАИМОДЕЙСТВИЕ / БОЙ ==================== */
+function tryToggleVehicle() {
+  if (interior) return;
+  if (player.vehicle) {
+    const v = player.vehicle;
+    player.vehicle = null;
+    player.x = v.x + Math.cos(v.angle + Math.PI/2)*40;
+    player.y = v.y + Math.sin(v.angle + Math.PI/2)*40;
+    player.enterAnim = 0.2;
+    return;
+  }
+  let best = null, bestD = 78;
+  for (const v of vehicles) {
+    if (v.dead) continue;
+    const d = Math.hypot(player.x - v.x, player.y - v.y);
+    if (d < bestD) { bestD = d; best = v; }
+  }
+  if (best) {
+    player.vehicle = best;
+    best.isTraffic = false;
+    player.enterAnim = 0.25;
+    stats.carsStolen++;
+    if (!best.missionTag) addHeat(0.45);
+    toast(`За рулём: ${VEHICLE_TYPES[best.type].name}`, COLORS.cyan);
+  }
+}
+
+function tryInteract() {
+  if (interior && interior.id === 'club') {
+    const it = player.nearInteract;
+    if (!it) return;
+    if (it.type === 'exit') exitInterior(false);
+    else if (it.type === 'stage') openStageTipMenu();
+    else if (it.type === 'bar') openBarMenu();
+    else if (it.type === 'private') startPrivateDance();
+    else if (it.type === 'manager') {
+      if (player.activeMission && player.activeMission.id === 'm2' && missionData.step === 0) {
+        missionData.step = 1;
+        setWanted(2);
+        playSfx('cash');
+        toast('Касса у тебя! Беги в убежище (2★)!', COLORS.amber);
+      } else {
+        toast('Менеджер: «Для дела возьми миссию "Розовый фламинго" в убежище!»', COLORS.cyan);
+      }
+    }
+    return;
+  }
+  const it = player.nearInteract;
+  if (!it) return;
+  if (it.type === 'club') enterClub();
+  else if (it.type === 'ammu') openAmmuMenu();
+  else if (it.type === 'garage') useGarage();
+  else if (it.type === 'safehouse') openMissionBoard();
+  else if (it.type === 'diner') useDiner();
+  else if (it.type === 'taxiFlag') {
+    taxiRace = { targetX: 3320, targetY: 1600, timer: 42, reward: 220 };
+    toast('ТАКСИ-ГОНКА: домчи до пляжа за 42с ($220)!', COLORS.amber);
+  }
+}
+
+function doAttack() {
+  if (player.fireCd > 0) return;
+  if (interior && interior.id === 'club') {
+    exitInterior(true);
+    return;
+  }
+  // Прицел: мышь (ПК) или автоприцел (тач)
+  let aim = player.angle;
+  if (isTouch) {
+    let closest = null, bestD = 320;
+    for (const p of peds) {
+      if (p.dead) continue;
+      const d = Math.hypot(p.x - player.x, p.y - player.y);
+      if (d < bestD) { bestD = d; closest = p; }
+    }
+    if (closest) aim = Math.atan2(closest.y - player.y, closest.x - player.x);
+  } else {
+    const wx = camera.x + (input.mouseX - viewW/2);
+    const wy = camera.y + (input.mouseY - viewH/2);
+    aim = Math.atan2(wy - player.y, wx - player.x);
+  }
+  player.angle = aim;
+
+  if (player.hasPistol && player.ammo > 0) {
+    player.ammo--;
+    player.fireCd = 0.22;
+    spawnBullet(player.x + Math.cos(aim)*22, player.y + Math.sin(aim)*22, aim, true, 32);
+    playSfx('shot');
+    camera.shake = Math.max(camera.shake, 4);
+    addHeat(0.28);
+    // Пешеходы в радиусе шарахаются
+    for (const p of peds) {
+      if (!p.dead && Math.hypot(p.x - player.x, p.y - player.y) < 340) p.panic = 4;
+    }
+  } else {
+    // Удар
+    player.fireCd = 0.34;
+    player.punchAnim = 0.16;
+    playSfx('hit');
+    const hx = player.x + Math.cos(aim)*32, hy = player.y + Math.sin(aim)*32;
+    for (const p of peds) {
+      if (!p.dead && Math.hypot(p.x - hx, p.y - hy) < 30) {
+        p.dead = true; p.respawn = 18;
+        hitStop = 0.04;
+        camera.shake = Math.max(camera.shake, 5);
+        spawnBurst(p.x, p.y, COLORS.amber, 8, 120, 3, 0.35);
+        addHeat(0.45);
+        player.money += 15;
+        stats.cashEarned += 15;
+        toast('+$15', COLORS.green);
+      }
+    }
+  }
+}
+
+/* ==================== ОБНОВЛЕНИЕ ФИЗИКИ (FIXED STEP) ==================== */
+function update(dt) {
+  if (state !== 'play') return;
+  if (hitStop > 0) { hitStop -= dt; return; }
+  if (slowMo > 0) { slowMo -= dt; dt *= 0.38; }
+
+  worldTime = (worldTime + dt) % DAY_LEN;
+  tickMusic(dt);
+
+  if (player.drunkTimer > 0) player.drunkTimer = Math.max(0, player.drunkTimer - dt);
+  if (player.regenTimer > 0) {
+    player.regenTimer -= dt;
+    player.hp = Math.min(player.maxHp, player.hp + 4.5 * dt);
+  }
+  if (player.fireCd > 0) player.fireCd -= dt;
+  if (player.punchAnim > 0) player.punchAnim -= dt;
+  if (player.enterAnim > 0) player.enterAnim -= dt;
+  canvas.classList.toggle('drunk', player.drunkTimer > 0);
+
+  // Движение игрока / машины
+  let mx = (input.keys['KeyD']||input.keys['ArrowRight'] ? 1 : 0) - (input.keys['KeyA']||input.keys['ArrowLeft'] ? 1 : 0) + input.joyX;
+  let my = (input.keys['KeyS']||input.keys['ArrowDown'] ? 1 : 0) - (input.keys['KeyW']||input.keys['ArrowUp'] ? 1 : 0) + input.joyY;
+
+  if (player.drunkTimer > 0) {
+    mx += Math.sin(worldTime * 3.2) * 0.42;
+    my += Math.cos(worldTime * 2.4) * 0.25;
+  }
+
+  if (player.vehicle) {
+    const v = player.vehicle;
+    const spec = VEHICLE_TYPES[v.type];
+    const throttle = -my;
+    const steer = mx;
+    const brake = input.keys['Space'] || input.touchBrake;
+
+    if (throttle !== 0) v.speed += throttle * spec.accel * dt;
+    else v.speed *= Math.pow(0.18, dt);
+
+    if (brake) {
+      v.speed *= Math.pow(0.08, dt);
+      v.drift = 1;
+    } else {
+      v.drift = Math.max(0, v.drift - dt*3);
+    }
+
+    v.speed = clamp(v.speed, -spec.maxSpd*0.42, spec.maxSpd);
+    if (Math.abs(v.speed) > 12) {
+      const turnRate = (brake ? 3.8 : 2.65) * (v.speed >= 0 ? 1 : -1) * Math.min(1, Math.abs(v.speed)/140);
+      v.angle += steer * turnRate * dt;
+    }
+    const nvx = Math.cos(v.angle) * v.speed;
+    const nvy = Math.sin(v.angle) * v.speed;
+    const nx = clamp(v.x + nvx * dt, 180, WORLD_W - 180);
+    const ny = clamp(v.y + nvy * dt, 180, WORLD_H - 180);
+
+    // Столкновения со зданиями
+    let collided = false;
+    for (const b of buildings) {
+      if (rectHit(nx, ny, 22, b.x, b.y, b.w, b.h)) { collided = true; break; }
+    }
+    if (collided) {
+      if (Math.abs(v.speed) > 160) {
+        camera.shake = Math.max(camera.shake, 7);
+        v.hp -= Math.abs(v.speed) * 0.04;
+        spawnBurst(nx, ny, COLORS.amber, 7, 130, 3, 0.3);
+        playSfx('hit');
+      }
+      v.speed *= -0.3;
+    } else {
+      v.x = nx; v.y = ny;
+    }
+
+    // Следы юза на ручнике
+    if (brake && Math.abs(v.speed) > 140) {
+      skidMarks.push({ x: v.x - Math.cos(v.angle)*20, y: v.y - Math.sin(v.angle)*20, a: v.angle, alpha: 0.55 });
+      if (skidMarks.length > 260) skidMarks.shift();
+    }
+
+    // Дым и взрыв машины
+    if (v.hp < v.maxHp * 0.3 && Math.random() < 0.35) {
+      spawnParticle(v.x, v.y, (Math.random()-0.5)*25, -20-Math.random()*25, '#555', 7, 0.7);
+    }
+    if (v.hp <= 0 && !v.dead) {
+      v.dead = true;
+      playSfx('boom');
+      camera.shake = 18;
+      spawnBurst(v.x, v.y, COLORS.orange, 32, 260, 8, 0.75);
+      spawnBurst(v.x, v.y, COLORS.amber, 18, 180, 5, 0.6);
+      player.vehicle = null;
+      damagePlayer(55);
+    }
+
+    player.x = v.x; player.y = v.y; player.angle = v.angle;
+
+    // Звук двигателя и шин
+    if (audio.started && audio.engineGain) {
+      audio.engineGain.gain.setTargetAtTime(0.06, audio.ctx.currentTime, 0.05);
+      audio.engineOsc.frequency.setTargetAtTime(52 + Math.abs(v.speed)*0.22, audio.ctx.currentTime, 0.05);
+      audio.screechGain.gain.setTargetAtTime((brake && Math.abs(v.speed)>150) ? 0.04 : 0, audio.ctx.currentTime, 0.04);
+    }
+  } else {
+    if (audio.started && audio.engineGain) {
+      audio.engineGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.06);
+      audio.screechGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
+    }
+    const len = Math.hypot(mx, my);
+    if (len > 0.05) {
+      mx /= Math.max(1, len); my /= Math.max(1, len);
+      const spd = (input.keys['ShiftLeft'] || input.keys['ShiftRight']) ? 240 : 140;
+      const nx = player.x + mx * spd * dt;
+      const ny = player.y + my * spd * dt;
+      player.angle = Math.atan2(my, mx);
+      player.walkPhase += dt * (spd > 180 ? 14 : 9);
+
+      if (interior) {
+        player.x = clamp(nx, 80, interior.w - 80);
+        player.y = clamp(ny, 130, interior.h - 60);
+      } else {
+        const rx = clamp(nx, 160, WORLD_W - 160);
+        const ry = clamp(ny, 160, WORLD_H - 160);
+        let hit = false;
+        for (const b of buildings) {
+          if (rectHit(rx, ry, 14, b.x, b.y, b.w, b.h)) { hit = true; break; }
         }
+        if (!hit) { player.x = rx; player.y = ry; }
+      }
+    }
+    if (input.mouseDown || input.keys['Space'] || input.touchFire) doAttack();
+  }
 
-        // Синтезированные процедурные звуки
-        function playSfx(type) {
-            const ac = getAudioContext();
-            if (!ac) return;
+  // Взаимодействия рядом
+  player.nearInteract = findNearestInteract();
 
-            const t = ac.currentTime;
+  // Вне интерьера обновляем город
+  if (!interior) {
+    updateTraffic(dt);
+    updatePeds(dt);
+    updateCops(dt);
+    updatePickups();
+    updateMission(dt);
+    if (taxiRace) {
+      taxiRace.timer -= dt;
+      if (taxiRace.timer <= 0) { taxiRace = null; toast('Такси-гонка провалена', COLORS.red); }
+      else if (Math.hypot(player.x - taxiRace.targetX, player.y - taxiRace.targetY) < 90) {
+        player.money += taxiRace.reward; stats.cashEarned += taxiRace.reward;
+        playSfx('cash'); toast(`Гонка выиграна! +$${taxiRace.reward}`, COLORS.green);
+        taxiRace = null;
+      }
+    }
+  } else {
+    // Остановим сирену внутри клуба
+    if (audio.started && audio.sirenGain) audio.sirenGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.08);
+  }
 
-            if (type === 'slap') { // Шлепок банного веника
-                const osc = ac.createOscillator();
-                const gain = ac.createGain();
-                const filter = ac.createBiquadFilter();
+  updateBullets(dt);
+  updateParticles(dt);
 
-                // Шум для листвы
-                const bufferSize = ac.sampleRate * 0.12;
-                const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
-                const data = buffer.getChannelData(0);
-                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+  // Камера с lerp и опережением по скорости
+  const lookSpd = player.vehicle ? player.vehicle.speed * 0.25 : 0;
+  const tx = player.x + Math.cos(player.angle) * lookSpd;
+  const ty = player.y + Math.sin(player.angle) * lookSpd;
+  camera.x = lerp(camera.x, tx, Math.min(1, dt * 6.5));
+  camera.y = lerp(camera.y, ty, Math.min(1, dt * 6.5));
+  camera.shake = Math.max(0, camera.shake - dt * 28);
 
-                const noise = ac.createBufferSource();
-                noise.buffer = buffer;
-                filter.type = 'lowpass';
-                filter.frequency.setValueAtTime(800, t);
-                filter.frequency.linearRampToValueAtTime(120, t + 0.1);
+  updateHUD();
+}
 
-                gain.gain.setValueAtTime(0.9, t);
-                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+function damagePlayer(dmg) {
+  const mult = settings.diff === 'hard' ? 1.3 : settings.diff === 'easy' ? 0.65 : 1;
+  let d = dmg * mult;
+  if (player.armor > 0) {
+    const ab = Math.min(player.armor, d * 0.7);
+    player.armor -= ab; d -= ab;
+  }
+  player.hp -= d;
+  camera.shake = Math.max(camera.shake, 7);
+  if (player.hp <= 0) triggerWasted();
+}
 
-                noise.connect(filter);
-                filter.connect(gain);
-                gain.connect(ac.destination);
-                noise.start(t);
+function findNearestInteract() {
+  if (interior && interior.id === 'club') {
+    if (Math.hypot(player.x-800, player.y-925) < 70) return { type:'exit', label:'E — Выйти на улицу' };
+    if (Math.hypot(player.x-800, player.y-365) < 120) return { type:'stage', label:'E — Сесть у сцены (Чаевые)' };
+    if (Math.hypot(player.x-260, player.y-520) < 95) return { type:'bar', label:'E — Бар (Коктейли)' };
+    if (Math.hypot(player.x-1340, player.y-520) < 95) return { type:'private', label:'E — Приват-танец ($200)' };
+    if (Math.hypot(player.x-260, player.y-230) < 95) return { type:'manager', label:'E — Кабинет менеджера' };
+    return null;
+  }
+  if (Math.hypot(player.x - locations.club.x, player.y - (locations.club.y+88)) < 85) return { type:'club', label:'E — Войти в NEON UNICORN' };
+  if (Math.hypot(player.x - locations.ammu.x, player.y - (locations.ammu.y+75)) < 80) return { type:'ammu', label:'E — Ammu-Vice (Оружие)' };
+  if (Math.hypot(player.x - locations.garage.x, player.y - (locations.garage.y+80)) < 95) return { type:'garage', label:'E — Покраска и ремонт ($250)' };
+  if (Math.hypot(player.x - locations.safehouse.x, player.y - (locations.safehouse.y+80)) < 85) return { type:'safehouse', label:'E — Убежище (Миссии / Сохранение)' };
+  if (Math.hypot(player.x - locations.diner.x, player.y - (locations.diner.y+75)) < 80) return { type:'diner', label:'E — Sunset Diner ($50, HP 100%)' };
+  if (!taxiRace && Math.hypot(player.x - 1650, player.y - 1600) < 70) return { type:'taxiFlag', label:'E — Такси-гонка ($220)' };
+  return null;
+}
 
-            } else if (type === 'engine') { // Рык мотора Pajero
-                const osc = ac.createOscillator();
-                const gain = ac.createGain();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(65, t);
-                osc.frequency.linearRampToValueAtTime(110, t + 0.3);
-                gain.gain.setValueAtTime(0.25, t);
-                gain.gain.linearRampToValueAtTime(0.01, t + 0.4);
-                osc.connect(gain);
-                gain.connect(ac.destination);
-                osc.start(t);
-                osc.stop(t + 0.4);
+function updateTraffic(dt) {
+  for (const v of vehicles) {
+    if (v.dead || !v.isTraffic || v === player.vehicle) continue;
+    if (Math.hypot(v.x - camera.x, v.y - camera.y) > ACTIVE_RADIUS) continue;
 
-            } else if (type === 'spring') { // Скрип кожаной кровати
-                const osc = ac.createOscillator();
-                const gain = ac.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(240, t);
-                osc.frequency.exponentialRampToValueAtTime(540, t + 0.08);
-                osc.frequency.exponentialRampToValueAtTime(180, t + 0.2);
-                gain.gain.setValueAtTime(0.4, t);
-                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.25);
-                osc.connect(gain);
-                gain.connect(ac.destination);
-                osc.start(t);
-                osc.stop(t + 0.25);
-
-            } else if (type === 'sword') { // Взмах меча
-                const osc = ac.createOscillator();
-                const gain = ac.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(600, t);
-                osc.frequency.exponentialRampToValueAtTime(200, t + 0.15);
-                gain.gain.setValueAtTime(0.2, t);
-                gain.gain.linearRampToValueAtTime(0.01, t + 0.15);
-                osc.connect(gain);
-                gain.connect(ac.destination);
-                osc.start(t);
-                osc.stop(t + 0.15);
-
-            } else if (type === 'hug') { // Радостный аккорд объятий
-                [523.25, 659.25, 783.99].forEach((freq, idx) => {
-                    const o = ac.createOscillator();
-                    const g = ac.createGain();
-                    o.frequency.value = freq;
-                    g.gain.setValueAtTime(0.15, t + idx * 0.05);
-                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.5 + idx * 0.05);
-                    o.connect(g);
-                    g.connect(ac.destination);
-                    o.start(t + idx * 0.05);
-                    o.stop(t + 0.6);
-                });
-            }
+    // Проверка светофора перед машиной
+    let stop = false;
+    for (const l of lights) {
+      const dx = l.x - v.x, dy = l.y - v.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 40 && dist < 130) {
+        const ph = getLightGreenNS(l);
+        if ((v.horiz && ph === 'ns') || (!v.horiz && ph === 'ew')) {
+          if ((v.horiz && Math.sign(dx) === v.dir) || (!v.horiz && Math.sign(dy) === v.dir)) { stop = true; break; }
         }
+      }
+    }
+    // Проверка дистанции до игрока
+    if (Math.hypot(player.x - v.x, player.y - v.y) < 95) {
+      stop = true;
+      v.honkCd -= dt;
+      if (v.honkCd <= 0) { playSfx('horn'); v.honkCd = 2.2; }
+    }
 
-        // ==========================================
-        //  ПЕРЕМЕННЫЕ И ОБЩЕЕ СОСТОЯНИЕ
-        // ==========================================
-        let currentGame = 0; // 0 = Меню, 1 = Игра 1, 2 = Игра 2
-        let animId = null;
+    const targetSpd = stop ? 0 : 155;
+    v.speed = lerp(v.speed, targetSpd, Math.min(1, dt * 4));
+    v.x += Math.cos(v.angle) * v.speed * dt;
+    v.y += Math.sin(v.angle) * v.speed * dt;
 
-        // Переменные для ИГРЫ 1 (Школа)
-        let tim = { x: 180, y: 340, speed: 4.6, frame: 0, swing: 0 };
-        let kob = { x: 380, y: 340, speed: 4.4, frame: 0, fallen: false, fallAngle: 0 };
-        let juiceDrops = [];
-        let juicePuddles = [];
-        let shoutTimer = 0;
+    if (v.x > WORLD_W - 220) v.x = 260;
+    if (v.x < 220) v.x = WORLD_W - 260;
+    if (v.y > WORLD_H - 220) v.y = 260;
+    if (v.y < 220) v.y = WORLD_H - 260;
 
-        // Переменные для ИГРЫ 2 (Сюжетная Сага)
-        let sagaChapter = 1; // 1: Баня, 2: Паджеро-1, 3: Коттедж и Бассейн, 4: Кровать, 5: Паджеро-2, 6: Школьный финал
-        let sagaTimer = 0;
-        let broomAngle = 0;
-        let steamParticles = [];
-        let bedJumpY = 0;
-        let bedJumpDir = 1;
-        let isHuggingPanther = false;
-        let hugTimer = 0;
-        let shoutSpeechDelay = 0;
+    // Игрок сбил или столкнулся
+    if (player.vehicle && Math.hypot(player.vehicle.x - v.x, player.vehicle.y - v.y) < 42 && Math.abs(player.vehicle.speed) > 90) {
+      v.speed *= 0.2;
+      player.vehicle.speed *= 0.65;
+      camera.shake = Math.max(camera.shake, 6);
+      spawnBurst((v.x+player.x)/2, (v.y+player.y)/2, COLORS.amber, 6, 120, 3, 0.3);
+      playSfx('hit');
+    }
+  }
+}
 
-        // ==========================================
-        //  ОТРИСОВКА И ЛОГИКА: ИГРА 1 (ШКОЛА)
-        // ==========================================
+function updatePeds(dt) {
+  for (const p of peds) {
+    if (p.dead) {
+      p.respawn -= dt;
+      if (p.respawn <= 0) { p.dead = false; p.panic = 0; }
+      continue;
+    }
+    if (Math.hypot(p.x - camera.x, p.y - camera.y) > ACTIVE_RADIUS) continue;
 
-        function resetGame1() {
-            tim = { x: 140, y: 340, speed: 4.6, frame: 0, swing: 0 };
-            kob = { x: 360, y: 340, speed: 4.4, frame: 0, fallen: false, fallAngle: 0 };
-            juiceDrops = [];
-            juicePuddles = [];
-            shoutTimer = 0;
-            hud.textContent = "Школьный этаж: Тимофей догоняет Кобилджоона!";
-            dynamicControls.innerHTML = `
-                <button class="btn" onclick="tripKobildzhon()">💥 Подножка Кобилджону</button>
-                <button class="btn btn-blue" onclick="resetGame1()">🔄 Перезапуск</button>
-            `;
+    if (p.panic > 0) {
+      p.panic -= dt;
+      const a = Math.atan2(p.y - player.y, p.x - player.x);
+      p.x = clamp(p.x + Math.cos(a)*145*dt, 180, WORLD_W - 180);
+      p.y = clamp(p.y + Math.sin(a)*145*dt, 180, WORLD_H - 180);
+      p.angle = a;
+    } else {
+      if (p.vert) { p.y += p.dir * 42 * dt; if (p.y < 420 || p.y > 3300) p.dir *= -1; p.angle = p.dir>0 ? Math.PI/2 : -Math.PI/2; }
+      else { p.x += p.dir * 42 * dt; if (p.x < 420 || p.x > 3300) p.dir *= -1; p.angle = p.dir>0 ? 0 : Math.PI; }
+    }
+    p.walkPhase += dt * (p.panic>0 ? 12 : 5);
+
+    // Наезд машиной
+    if (player.vehicle && Math.abs(player.vehicle.speed) > 110 && Math.hypot(player.x - p.x, player.y - p.y) < 30) {
+      p.dead = true; p.respawn = 18;
+      spawnBurst(p.x, p.y, COLORS.amber, 7, 130, 3, 0.35);
+      addHeat(0.6);
+      playSfx('hit');
+    }
+  }
+}
+
+function updateCops(dt) {
+  if (player.wanted > 0) {
+    spawnCopCar(player.x, player.y);
+    ensureRoadblocks();
+  }
+  let anySpotted = false;
+  for (let i = cops.length - 1; i >= 0; i--) {
+    const c = cops[i];
+    if (c.dead) { cops.splice(i, 1); continue; }
+    const dx = player.x - c.x, dy = player.y - c.y;
+    const dist = Math.hypot(dx, dy);
+    const ta = Math.atan2(dy, dx);
+    c.angle += angleDiff(c.angle, ta) * Math.min(1, dt * 3.8);
+    const maxSpd = 210 + player.wanted * 35;
+    c.speed = dist > 110 ? maxSpd : maxSpd * 0.4;
+    c.x += Math.cos(c.angle) * c.speed * dt;
+    c.y += Math.sin(c.angle) * c.speed * dt;
+    c.siren += dt * 7;
+
+    if (dist < 420) anySpotted = true;
+
+    // Стрельба копов при розыске >= 2
+    if (player.wanted >= 2 && dist < 340) {
+      c.shootCd -= dt;
+      if (c.shootCd <= 0) {
+        c.shootCd = 1.15;
+        spawnBullet(c.x + Math.cos(ta)*26, c.y + Math.sin(ta)*26, ta + (Math.random()-0.5)*0.12, false, 9);
+        playSfx('shot');
+      }
+    }
+    // Столкновение с копами
+    if (dist < 42) {
+      damagePlayer(dt * 12);
+    }
+  }
+
+  player.spotted = anySpotted;
+  if (player.wanted > 0) {
+    if (!anySpotted) {
+      player.escapeTimer += dt;
+      if (player.escapeTimer >= 7.5) {
+        setWanted(0);
+        toast('Вы оторвались от погони!', COLORS.green);
+      }
+    } else {
+      player.escapeTimer = 0;
+      const slow = !player.vehicle || Math.abs(player.vehicle.speed) < 35;
+      const closest = cops.reduce((m, c) => Math.min(m, Math.hypot(c.x-player.x, c.y-player.y)), 9999);
+      if (slow && closest < 68) {
+        player.bustedTimer += dt;
+        if (player.bustedTimer >= 2.2) { player.bustedTimer = 0; triggerBusted(); }
+      } else {
+        player.bustedTimer = Math.max(0, player.bustedTimer - dt);
+      }
+    }
+  }
+
+  // Сирена
+  if (audio.started && audio.sirenGain) {
+    if (player.wanted > 0 && anySpotted) {
+      audio.sirenPhase += dt * 2.8;
+      audio.sirenOsc.frequency.setValueAtTime(Math.sin(audio.sirenPhase) > 0 ? 740 : 540, audio.ctx.currentTime);
+      audio.sirenGain.gain.setTargetAtTime(0.035, audio.ctx.currentTime, 0.08);
+    } else {
+      audio.sirenGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.08);
+    }
+  }
+}
+
+function updatePickups() {
+  for (const pk of pickups) {
+    if (!pk.active) continue;
+    if (Math.hypot(player.x - pk.x, player.y - pk.y) < 30) {
+      pk.active = false;
+      player.money += pk.val; stats.cashEarned += pk.val;
+      playSfx('cash');
+      spawnBurst(pk.x, pk.y, COLORS.green, 8, 90, 4, 0.5, 'bill');
+      toast(`Найден кошелёк: +$${pk.val}`, COLORS.green);
+    }
+  }
+}
+
+function updateBullets(dt) {
+  for (const b of bullets) {
+    if (!b.active) continue;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    if (b.life <= 0) { b.active = false; continue; }
+
+    if (b.fromPlayer) {
+      for (const p of peds) {
+        if (!p.dead && Math.hypot(p.x - b.x, p.y - b.y) < 18) {
+          p.dead = true; p.respawn = 18; b.active = false;
+          hitStop = 0.035; addHeat(0.5);
+          spawnBurst(p.x, p.y, COLORS.amber, 7, 130, 3, 0.3);
+          break;
         }
-
-        function tripKobildzhon() {
-            kob.fallen = !kob.fallen;
-            if (kob.fallen) {
-                kob.fallAngle = 0.1;
-                shoutTimer = 50;
-                speakVoice("ГОЛДА! ГОЛДА!", 1.2, 1.4);
-                spawnTomatoJuice(kob.x, kob.y + 20);
-            }
+      }
+      for (const c of cops) {
+        if (!c.dead && Math.hypot(c.x - b.x, c.y - b.y) < 28) {
+          c.hp -= b.dmg; b.active = false;
+          spawnBurst(b.x, b.y, COLORS.cyan, 6, 120, 3, 0.25);
+          if (c.hp <= 0) { c.dead = true; playSfx('boom'); addHeat(0.7); }
+          break;
         }
-
-        // Школьный фон высокого качества
-        function drawSchoolBackground() {
-            // Стена коридора (бежево-бирюзовый школьный колорит)
-            let wallGrad = ctx.createLinearGradient(0, 0, 0, 360);
-            wallGrad.addColorStop(0, '#74b9ff');
-            wallGrad.addColorStop(0.7, '#dfe6e9');
-            wallGrad.addColorStop(1, '#b2bec3');
-            ctx.fillStyle = wallGrad;
-            ctx.fillRect(0, 0, canvas.width, 360);
-
-            // Плинтус
-            ctx.fillStyle = '#636e72';
-            ctx.fillRect(0, 355, canvas.width, 10);
-
-            // Пол (глянцевая школьная плитка с отражениями)
-            let floorGrad = ctx.createLinearGradient(0, 365, 0, canvas.height);
-            floorGrad.addColorStop(0, '#b33922');
-            floorGrad.addColorStop(1, '#68180c');
-            ctx.fillStyle = floorGrad;
-            ctx.fillRect(0, 365, canvas.width, canvas.height - 365);
-
-            // Плиточная сетка
-            ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-            ctx.lineWidth = 1;
-            for (let i = 0; i < canvas.width; i += 60) {
-                ctx.beginPath();
-                ctx.moveTo(i, 365);
-                ctx.lineTo(i - 40, canvas.height);
-                ctx.stroke();
-            }
-
-            // Школьные шкафчики на фоне
-            for (let i = 40; i < canvas.width; i += 180) {
-                ctx.fillStyle = '#2980b9';
-                ctx.fillRect(i, 110, 80, 245);
-                ctx.fillStyle = '#3498db';
-                ctx.fillRect(i + 5, 115, 70, 235);
-                // Вентиляционные прорези
-                ctx.fillStyle = '#1c638d';
-                for (let j = 0; j < 4; j++) {
-                    ctx.fillRect(i + 20, 130 + j * 8, 40, 3);
-                }
-                // Ручка замка
-                ctx.fillStyle = '#f1c40f';
-                ctx.fillRect(i + 65, 230, 4, 15);
-            }
-
-            // Окно с солнечным светом
-            ctx.fillStyle = '#dfe6e9';
-            ctx.fillRect(440, 60, 150, 180);
-            ctx.fillStyle = '#81ecec';
-            ctx.fillRect(445, 65, 140, 170);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(510, 65, 8, 170);
-            ctx.fillRect(445, 140, 140, 8);
-
-            // Табличка кабинета
-            ctx.fillStyle = '#2d3436';
-            ctx.fillRect(720, 120, 80, 35);
-            ctx.fillStyle = '#f5cd79';
-            ctx.font = 'bold 12px Arial';
-            ctx.fillText('КАБ. 204', 730, 142);
-
-            // Потолочные лампы
-            for (let i = 80; i < canvas.width; i += 220) {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(i, 0, 70, 14);
-                ctx.fillStyle = 'rgba(255, 255, 200, 0.15)';
-                ctx.beginPath();
-                ctx.moveTo(i, 14);
-                ctx.lineTo(i - 30, 150);
-                ctx.lineTo(i + 100, 150);
-                ctx.lineTo(i + 70, 14);
-                ctx.fill();
-            }
-        }
-
-        // ПОЛНАЯ исправленная функция Тимофея
-        function drawTimofey() {
-            ctx.save();
-            ctx.translate(tim.x, tim.y);
-
-            let legOffset = Math.sin(tim.frame) * 14;
-
-            // Ноги (брюки школьной формы)
-            ctx.strokeStyle = '#1e272e';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(0, 10);
-            ctx.lineTo(-legOffset, 45);
-            ctx.moveTo(0, 10);
-            ctx.lineTo(legOffset, 45);
-            ctx.stroke();
-
-            // Туловище (синяя школьная жилетка)
-            ctx.fillStyle = '#2980b9';
-            ctx.fillRect(-12, -25, 24, 38);
-
-            // Белая рубашка и галстук под жилеткой
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(-5, -25, 10, 15);
-            ctx.fillStyle = '#c0392b';
-            ctx.fillRect(-2, -22, 4, 18);
-
-            // Голова
-            ctx.fillStyle = '#ffdbac';
-            ctx.beginPath();
-            ctx.arc(0, -40, 14, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Волосы
-            ctx.fillStyle = '#6F4E37';
-            ctx.beginPath();
-            ctx.arc(0, -44, 14, Math.PI, 0);
-            ctx.fill();
-
-            // Глаз
-            ctx.fillStyle = '#000';
-            ctx.beginPath();
-            ctx.arc(6, -40, 2, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Улыбка азарта
-            ctx.strokeStyle = '#c0392b';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.arc(4, -36, 5, 0.1, Math.PI * 0.8);
-            ctx.stroke();
-
-            // Рука с серебряным игрушечным мечом
-            ctx.save();
-            ctx.translate(5, -15);
-            let swordAngle = Math.sin(tim.swing) * 0.6;
-            ctx.rotate(swordAngle);
-
-            // Рука
-            ctx.strokeStyle = '#ffdbac';
-            ctx.lineWidth = 5;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(18, 0);
-            ctx.stroke();
-
-            // Рукоять игрушечного меча
-            ctx.fillStyle = '#34495e';
-            ctx.fillRect(15, -3, 10, 6);
-            // Гарда
-            ctx.fillStyle = '#7f8c8d';
-            ctx.fillRect(23, -10, 4, 20);
-            // Клинок (серебряный, закруглённый игрушечный)
-            ctx.fillStyle = '#bdc3c7';
-            ctx.beginPath();
-            ctx.roundRect(27, -5, 42, 10, 5);
-            ctx.fill();
-            ctx.strokeStyle = '#ecf0f1';
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-
-            ctx.restore();
-            ctx.restore();
-        }
-
-        // Отрисовка Кобилджона с рюкзаком
-        function drawKobildzhon() {
-            ctx.save();
-            ctx.translate(kob.x, kob.y);
-
-            if (kob.fallen) {
-                // Поворот при падении на пол (90 градусов)
-                ctx.translate(0, 35);
-                ctx.rotate(kob.fallAngle);
-            }
-
-            let legOffset = kob.fallen ? 0 : Math.sin(kob.frame) * 14;
-
-            // Рюкзак (за спиной, откуда течет томатный сок)
-            ctx.fillStyle = '#e74c3c';
-            ctx.beginPath();
-            ctx.roundRect(-24, -22, 14, 28, 5);
-            ctx.fill();
-            ctx.strokeStyle = '#c0392b';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // Ноги
-            ctx.strokeStyle = '#2c3e50';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(0, 10);
-            ctx.lineTo(-legOffset, 45);
-            ctx.moveTo(0, 10);
-            ctx.lineTo(legOffset, 45);
-            ctx.stroke();
-
-            // Туловище (оранжевая кофта)
-            ctx.fillStyle = '#f39c12';
-            ctx.fillRect(-12, -25, 24, 38);
-
-            // Голова
-            ctx.fillStyle = '#f1c27d';
-            ctx.beginPath();
-            ctx.arc(0, -40, 14, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Волосы
-            ctx.fillStyle = '#1e272e';
-            ctx.beginPath();
-            ctx.arc(0, -44, 14, Math.PI, 0);
-            ctx.fill();
-
-            // Глаз
-            ctx.fillStyle = '#000';
-            ctx.beginPath();
-            ctx.arc(6, -40, 2, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.restore();
-
-            // Крик "ГОЛДА!" над головой
-            if (shoutTimer > 0) {
-                ctx.save();
-                let textY = kob.fallen ? kob.y : kob.y - 75;
-                ctx.fillStyle = '#ffdd59';
-                ctx.strokeStyle = '#000';
-                ctx.lineWidth = 3;
-                ctx.font = 'bold 26px Arial';
-                ctx.strokeText('ГОЛДА!', kob.x - 30, textY);
-                ctx.fillText('ГОЛДА!', kob.x - 30, textY);
-                ctx.restore();
-            }
-        }
-
-        // Генерация большого количества томатного сока
-        function spawnTomatoJuice(x, y) {
-            playSfx('slap');
-            for (let i = 0; i < 8; i++) {
-                juiceDrops.push({
-                    x: x - 15 + (Math.random() - 0.5) * 15,
-                    y: y + (Math.random() - 0.5) * 10,
-                    vx: (Math.random() - 0.8) * 4,
-                    vy: (Math.random() - 0.5) * 4 - 2,
-                    radius: Math.random() * 4 + 3
-                });
-            }
-        }
-
-        // Отрисовка и физика томатного сока
-        function updateAndDrawJuice() {
-            // Лужи на полу
-            ctx.fillStyle = '#c0392b';
-            for (let p of juicePuddles) {
-                ctx.beginPath();
-                ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            // Летящие капли
-            ctx.fillStyle = '#e74c3c';
-            for (let i = juiceDrops.length - 1; i >= 0; i--) {
-                let d = juiceDrops[i];
-                d.x += d.vx;
-                d.y += d.vy;
-                d.vy += 0.3; // Гравитация
-                ctx.beginPath();
-                ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Если капля упала на пол, превращаем в лужу
-                if (d.y >= 380) {
-                    if (juicePuddles.length < 150) {
-                        juicePuddles.push({
-                            x: d.x,
-                            y: 380 + Math.random() * 15,
-                            rx: d.radius * 2.5,
-                            ry: d.radius * 0.8
-                        });
-                    }
-                    juiceDrops.splice(i, 1);
-                }
-            }
-        }
-
-        // Главный игровой цикл ИГРЫ 1
-        function gameLoop1() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            drawSchoolBackground();
-
-            // Движение Кобилджона
-            if (!kob.fallen) {
-                kob.x += kob.speed;
-                kob.frame += kob.speed * 0.08;
-                if (kob.x > canvas.width + 30) {
-                    kob.x = -30;
-                }
-            } else {
-                // Плавное падение до горизонтального положения (и остаётся лежать)
-                if (kob.fallAngle < Math.PI / 2) {
-                    kob.fallAngle += 0.15;
-                }
-            }
-
-            // Расстояние между персонажами
-            let dist = Math.abs((kob.x - 15) - (tim.x + 50));
-            let isTouching = dist < 45 && Math.abs(kob.x - tim.x) < 95;
-
-            // Движение Тимофея (останавливается вплотную, если Кобилджон лежит и уже пойман)
-            if (!(kob.fallen && isTouching)) {
-                tim.x += tim.speed;
-                tim.frame += tim.speed * 0.08;
-                if (tim.x > canvas.width + 30) {
-                    tim.x = -30;
-                }
-            }
-
-            // Проверка касания серебряным игрушечным мечом
-            if (isTouching) {
-                if (shoutTimer <= 0) {
-                    speakVoice("ГОЛДА!", 1.2, 1.4);
-                    playSfx('sword');
-                }
-                shoutTimer = 30;
-                tim.swing += 0.3; // Взмах мечом
-                let juiceOriginY = kob.fallen ? kob.y + 30 : kob.y - 10;
-                spawnTomatoJuice(kob.x, juiceOriginY);
-            } else {
-                tim.swing = 0;
-            }
-
-            if (shoutTimer > 0) {
-                shoutTimer--;
-            }
-
-            updateAndDrawJuice();
-            drawKobildzhon();
-            drawTimofey();
-
-            animId = requestAnimationFrame(gameLoop1);
-        }
-
-        // ==========================================
-        //  ОТРИСОВКА И ЛОГИКА: ИГРА 2 (СЮЖЕТНАЯ САГА)
-        // ==========================================
-
-        function startSaga() {
-            sagaChapter = 1;
-            sagaTimer = 0;
-            steamParticles = [];
-            setupSagaUI();
-            playSfx('slap');
-            speakVoice("КОЧ БРАТАН КОУЧУ БРАААТАААН БРАТАН!", 0.9, 1.0);
-        }
-
-        function setupSagaUI() {
-            if (sagaChapter === 1) {
-                hud.textContent = "Глава 1: Русско-узбекская баня! Братская парка веником.";
-                dynamicControls.innerHTML = `
-                    <button class="btn" onclick="shoutBanya()">🌿 Поддать пару и крикнуть!</button>
-                    <button class="btn btn-blue" onclick="nextSagaChapter()">Вперёд: Приехал Кабиныч 🚗</button>
-                `;
-            } else if (sagaChapter === 2) {
-                hud.textContent = "Перерыв: Кабиныч (200 кг) с пивом везёт всех на чёрном Паджеро!";
-                dynamicControls.innerHTML = `
-                    <button class="btn" onclick="playSfx('engine'); speakVoice('Погнали в коттедж, пацаны!');">Газануть на Паджеро 💨</button>
-                    <button class="btn btn-blue" onclick="nextSagaChapter()">Прибыли в Коттедж 🏡</button>
-                `;
-                playSfx('engine');
-                speakVoice("Садитесь в Паджеро! Погнали в коттедж!", 0.7, 1.0);
-            } else if (sagaChapter === 3) {
-                hud.textContent = "Глава 2: Коттедж с бассейном. Встреча с роскошной Пантерой!";
-                dynamicControls.innerHTML = `
-                    <button class="btn btn-pink" onclick="hugPantherAction()">❤️ ОБНЯТЬ ПАНТЕРУ ❤️</button>
-                    <button class="btn btn-blue" onclick="nextSagaChapter()">Подняться на 2 этаж (Кровать) 🛏️</button>
-                `;
-            } else if (sagaChapter === 4) {
-                hud.textContent = "Второй этаж: Безумные танцы и прыжки на кожаной кровати!";
-                dynamicControls.innerHTML = `
-                    <button class="btn btn-pink" onclick="jumpBedShout()">🎉 ТАНЦУЙ ПАНТЕРА! 🎉</button>
-                    <button class="btn btn-blue" onclick="nextSagaChapter()">Едем на Паджеро в школу 🏫</button>
-                `;
-                jumpBedShout();
-            } else if (sagaChapter === 5) {
-                hud.textContent = "Дорога в школу на Паджеро: Финал близко!";
-                dynamicControls.innerHTML = `
-                    <button class="btn btn-blue" onclick="nextSagaChapter()">Войти в школу 🚪</button>
-                `;
-                playSfx('engine');
-                speakVoice("Едем в школу! Смотреть на Тимофея!", 0.7, 1.0);
-            } else if (sagaChapter === 6) {
-                hud.textContent = "Глава 3: Вся банда в школе! Тимофей, Кобилджон и Пантера вместе!";
-                dynamicControls.innerHTML = `
-                    <button class="btn btn-pink" onclick="timofeyHugsPanther()">💖 Тимофей тоже обнимает Пантеру!</button>
-                    <button class="btn btn-blue" onclick="startSaga()">🔄 С начала Саги</button>
-                `;
-            }
-        }
-
-        function nextSagaChapter() {
-            sagaChapter++;
-            if (sagaChapter > 6) sagaChapter = 1;
-            setupSagaUI();
-        }
-
-        function shoutBanya() {
-            playSfx('slap');
-            for (let i = 0; i < 25; i++) {
-                steamParticles.push({
-                    x: 620 + (Math.random() - 0.5) * 60,
-                    y: 350,
-                    vx: (Math.random() - 0.5) * 2,
-                    vy: -Math.random() * 3 - 2,
-                    r: Math.random() * 20 + 15,
-                    alpha: 0.7
-                });
-            }
-            speakVoice("КОЧ БРАТАН КОУЧУ БРАААТАААН БРАТАН!", 0.85, 1.0);
-        }
-
-        function hugPantherAction() {
-            isHuggingPanther = true;
-            hugTimer = 90;
-            playSfx('hug');
-            speakVoice("Ооо да, обнимашки с Пантерой!", 1.0, 1.1);
-        }
-
-        function jumpBedShout() {
-            playSfx('spring');
-            speakVoice("ТАНЦУЙ ПАНТЕРА! ТАНЦУЙ!", 0.9, 1.15);
-        }
-
-        function timofeyHugsPanther() {
-            isHuggingPanther = true;
-            hugTimer = 120;
-            playSfx('hug');
-            speakVoice("Тимофей бросил меч и обнял Пантеру! Дружба победила!", 1.1, 1.1);
-        }
-
-        // ==========================================
-        //  ОТРИСОВКА СЦЕН И ПЕРСОНАЖЕЙ САГИ
-        // ==========================================
-
-        // 1. Рисуем баню
-        function drawSaunaScene() {
-            // Бревенчатые деревянные стены
-            for (let y = 0; y < 400; y += 40) {
-                let grad = ctx.createLinearGradient(0, y, 0, y + 40);
-                grad.addColorStop(0, '#a0522d');
-                grad.addColorStop(0.5, '#cd853f');
-                grad.addColorStop(1, '#8b4513');
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, y, canvas.width, 40);
-                ctx.strokeStyle = '#5c2d13';
-                ctx.strokeRect(0, y, canvas.width, 40);
-            }
-
-            // Деревянный пол
-            ctx.fillStyle = '#6e3c1b';
-            ctx.fillRect(0, 400, canvas.width, 140);
-
-            // Деревянный полок (лавка)
-            ctx.fillStyle = '#d29953';
-            ctx.fillRect(150, 310, 460, 95);
-            ctx.fillStyle = '#b57936';
-            ctx.fillRect(150, 310, 460, 12);
-            ctx.fillRect(170, 322, 20, 80);
-            ctx.fillRect(570, 322, 20, 80);
-
-            // Банная печь-каменка с горячими камнями
-            ctx.fillStyle = '#2f3542';
-            ctx.fillRect(660, 270, 160, 140);
-            ctx.fillStyle = '#ff4757';
-            ctx.beginPath();
-            ctx.arc(740, 340, 25, 0, Math.PI * 2);
-            ctx.fill();
-            // Камни
-            for (let i = 0; i < 6; i++) {
-                ctx.fillStyle = (i % 2 === 0) ? '#57606f' : '#747d8c';
-                ctx.beginPath();
-                ctx.arc(690 + i * 18, 260 + (i % 2) * 8, 16, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            // Шайка (деревянный таз с водой)
-            ctx.fillStyle = '#9b6b34';
-            ctx.fillRect(70, 370, 60, 35);
-            ctx.fillStyle = '#70a1ff';
-            ctx.fillRect(72, 375, 56, 12);
-
-            // 2 Мужика азиатской внешности (один лежит, второй парит веником)
-            drawSaunaBrothers(340, 300);
-
-            // Клубы пара
-            drawSteam();
-        }
-
-        function drawSaunaBrothers(x, y) {
-            broomAngle = Math.sin(Date.now() * 0.009) * 0.55;
-
-            // Нижний мужик (лежит на животе)
-            ctx.save();
-            ctx.translate(x, y);
-
-            // Тело
-            ctx.fillStyle = '#e5a663';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 75, 26, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Голова (азиатская внешность)
-            ctx.fillStyle = '#db9b58';
-            ctx.beginPath();
-            ctx.arc(-78, -4, 20, 0, Math.PI * 2);
-            ctx.fill();
-            // Усы
-            ctx.fillStyle = '#2d3436';
-            ctx.fillRect(-90, 0, 14, 5);
-            // Прищуренный глаз
-            ctx.strokeStyle = '#000';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(-82, -8);
-            ctx.lineTo(-72, -6);
-            ctx.stroke();
-
-            // Войлочная шапка-колокольчик для бани
-            ctx.fillStyle = '#f1f2f6';
-            ctx.beginPath();
-            ctx.moveTo(-98, -10);
-            ctx.lineTo(-78, -35);
-            ctx.lineTo(-58, -10);
-            ctx.closePath();
-            ctx.fill();
-
-            // Крик нижнего братана
-            ctx.fillStyle = '#ff4757';
-            ctx.strokeStyle = '#000';
-            ctx.lineWidth = 3;
-            ctx.font = 'bold 22px Arial';
-            ctx.strokeText("КОЧ БРАТАН! КОУЧУ БРАААТАААН!", -160, -60);
-            ctx.fillText("КОЧ БРАТАН! КОУЧУ БРАААТАААН!", -160, -60);
-
-            ctx.restore();
-
-            // Верхний мужик (сидит верхом и парит дубовым веником)
-            ctx.save();
-            ctx.translate(x + 20, y - 48);
-
-            // Тело
-            ctx.fillStyle = '#d99752';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 30, 42, 0.1, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Голова
-            ctx.fillStyle = '#db9b58';
-            ctx.beginPath();
-            ctx.arc(0, -50, 21, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Чёрные волосы и усы
-            ctx.fillStyle = '#1e272e';
-            ctx.beginPath();
-            ctx.arc(0, -56, 21, Math.PI, 0);
-            ctx.fill();
-            ctx.fillRect(-8, -43, 16, 5);
-
-            // Банная шапка
-            ctx.fillStyle = '#ced6e0';
-            ctx.beginPath();
-            ctx.moveTo(-20, -58);
-            ctx.lineTo(0, -82);
-            ctx.lineTo(20, -58);
-            ctx.closePath();
-            ctx.fill();
-
-            // Рука с веником
-            ctx.save();
-            ctx.translate(-15, -25);
-            ctx.rotate(broomAngle);
-
-            // Рука
-            ctx.strokeStyle = '#d99752';
-            ctx.lineWidth = 9;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(-35, 10);
-            ctx.stroke();
-
-            // Ручка веника
-            ctx.strokeStyle = '#a4b0be';
-            ctx.lineWidth = 5;
-            ctx.beginPath();
-            ctx.moveTo(-35, 10);
-            ctx.lineTo(-55, 15);
-            ctx.stroke();
-
-            // Пышный дубовый веник
-            ctx.fillStyle = '#2ed573';
-            ctx.beginPath();
-            ctx.ellipse(-75, 20, 32, 20, 0.4, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#26af5f';
-            ctx.beginPath();
-            ctx.ellipse(-70, 16, 24, 15, 0.2, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.restore();
-            ctx.restore();
-        }
-
-        function drawSteam() {
-            // Генерация нового пара
-            if (steamParticles.length < 50) {
-                steamParticles.push({
-                    x: 680 + Math.random() * 80,
-                    y: 250,
-                    vx: (Math.random() - 0.5) * 1.5 - 1.2,
-                    vy: -Math.random() * 2 - 1.5,
-                    r: Math.random() * 18 + 12,
-                    alpha: 0.6
-                });
-            }
-
-            for (let i = steamParticles.length - 1; i >= 0; i--) {
-                let p = steamParticles[i];
-                p.x += p.vx;
-                p.y += p.vy;
-                p.r += 0.25;
-                p.alpha -= 0.007;
-
-                ctx.fillStyle = `rgba(240, 245, 255, ${Math.max(0, p.alpha)})`;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                ctx.fill();
-
-                if (p.alpha <= 0) {
-                    steamParticles.splice(i, 1);
-                }
-            }
-        }
-
-        // 2. Рисуем Mitsubishi Pajero и Кабиныча
-        function drawPajeroCutscene(targetText) {
-            // Ночная/загородная дорога
-            let sky = ctx.createLinearGradient(0, 0, 0, 360);
-            sky.addColorStop(0, '#0c2461');
-            sky.addColorStop(1, '#1e3799');
-            ctx.fillStyle = sky;
-            ctx.fillRect(0, 0, canvas.width, 360);
-
-            // Луна
-            ctx.fillStyle = '#f8c291';
-            ctx.beginPath();
-            ctx.arc(840, 90, 45, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Дорога и разметка
-            ctx.fillStyle = '#2f3542';
-            ctx.fillRect(0, 360, canvas.width, 180);
-            ctx.fillStyle = '#f1c40f';
-            let roadOffset = (Date.now() * 0.7) % 100;
-            for (let i = -100; i < canvas.width; i += 100) {
-                ctx.fillRect(i - roadOffset, 445, 55, 12);
-            }
-
-            // Черный Mitsubishi Pajero
-            let carX = 180;
-            let carY = 270;
-            let carBob = Math.sin(Date.now() * 0.015) * 3;
-
-            ctx.save();
-            ctx.translate(carX, carY + carBob);
-
-            // Кузов мощного джипа
-            ctx.fillStyle = '#0a0a0a';
-            ctx.beginPath();
-            ctx.roundRect(0, 20, 460, 110, 14);
-            ctx.fill();
-            ctx.strokeStyle = '#2f3542';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-
-            // Кабина и тонированные стекла
-            ctx.fillStyle = '#111';
-            ctx.beginPath();
-            ctx.moveTo(90, 20);
-            ctx.lineTo(150, -55);
-            ctx.lineTo(390, -55);
-            ctx.lineTo(430, 20);
-            ctx.closePath();
-            ctx.fill();
-            ctx.strokeStyle = '#333';
-            ctx.stroke();
-
-            // Тонировка
-            ctx.fillStyle = '#2c3e50';
-            ctx.fillRect(155, -45, 105, 58);
-            ctx.fillRect(275, -45, 115, 58);
-
-            // Фары и хромированная решетка
-            ctx.fillStyle = '#ffeaa7';
-            ctx.fillRect(445, 45, 20, 28);
-            // Свет фары
-            ctx.fillStyle = 'rgba(255, 234, 167, 0.25)';
-            ctx.beginPath();
-            ctx.moveTo(465, 45);
-            ctx.lineTo(820, 10);
-            ctx.lineTo(820, 170);
-            ctx.lineTo(465, 75);
-            ctx.fill();
-
-            // Запасное колесо на багажнике с надписью PAJERO
-            ctx.fillStyle = '#1e272e';
-            ctx.beginPath();
-            ctx.arc(-8, 65, 42, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#c0392b';
-            ctx.lineWidth = 4;
-            ctx.stroke();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 12px Arial';
-            ctx.fillText('PAJERO', -34, 70);
-
-            // Колеса с дисками
-            [90, 360].forEach(wheelX => {
-                ctx.fillStyle = '#000';
-                ctx.beginPath();
-                ctx.arc(wheelX, 130, 36, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = '#bdc3c7';
-                ctx.beginPath();
-                ctx.arc(wheelX, 130, 18, 0, Math.PI * 2);
-                ctx.fill();
-            });
-
-            ctx.restore();
-
-            // КАБИНЫЧ (Мужик 200кг, лысый, зеленая кофта, огромное лицо, тройной подбородок, пиво)
-            drawKabinych(420, 180 + carBob);
-
-            // Баннеры текста
-            ctx.fillStyle = '#ffdd59';
-            ctx.strokeStyle = '#000';
-            ctx.lineWidth = 3;
-            ctx.font = 'bold 24px Arial';
-            ctx.strokeText(targetText, 240, 60);
-            ctx.fillText(targetText, 240, 60);
-        }
-
-        function drawKabinych(x, y) {
-            ctx.save();
-            ctx.translate(x, y);
-
-            // Огромное пузо и тело (200 кг в зеленой кофте)
-            ctx.fillStyle = '#27ae60';
-            ctx.beginPath();
-            ctx.ellipse(0, 35, 62, 50, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#1e8449';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-
-            // Огромный жировой второй и третий подбородок
-            ctx.fillStyle = '#e8a87c';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 48, 28, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.ellipse(0, 14, 40, 18, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Огромная лысая голова
-            ctx.fillStyle = '#f5b895';
-            ctx.beginPath();
-            ctx.arc(0, -28, 38, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Блик на лысине
-            ctx.fillStyle = 'rgba(255,255,255,0.45)';
-            ctx.beginPath();
-            ctx.arc(-14, -48, 12, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Лицо: добродушные глаза, нос картошкой, улыбка
-            ctx.fillStyle = '#2d3436';
-            ctx.beginPath();
-            ctx.arc(-12, -28, 4, 0, Math.PI * 2);
-            ctx.arc(12, -28, 4, 0, Math.PI * 2);
-            ctx.fill();
-            // Нос
-            ctx.fillStyle = '#e08f65';
-            ctx.beginPath();
-            ctx.arc(0, -18, 9, 0, Math.PI * 2);
-            ctx.fill();
-            // Улыбка
-            ctx.strokeStyle = '#744026';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(0, -10, 16, 0.2, Math.PI * 0.8);
-            ctx.stroke();
-
-            // Бутылка пива в руке
-            ctx.fillStyle = '#27ae60'; // Зеленое стекло
-            ctx.fillRect(44, -15, 14, 45);
-            ctx.fillRect(48, -32, 6, 18);
-            ctx.fillStyle = '#f1c40f'; // Этикетка
-            ctx.fillRect(43, -5, 16, 18);
-            ctx.fillStyle = '#f5f6fa'; // Пена
-            ctx.beginPath();
-            ctx.arc(51, -34, 5, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Рука, держащая пиво
-            ctx.fillStyle = '#f5b895';
-            ctx.beginPath();
-            ctx.arc(46, 2, 10, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.restore();
-        }
-
-        // 3. Коттедж, Бассейн и Пантера
-        function drawCottageScene() {
-            // Современный загородный коттедж
-            let sky = ctx.createLinearGradient(0, 0, 0, 300);
-            sky.addColorStop(0, '#fd79a8');
-            sky.addColorStop(1, '#ffeaa7');
-            ctx.fillStyle = sky;
-            ctx.fillRect(0, 0, canvas.width, 300);
-
-            // Здание коттеджа
-            ctx.fillStyle = '#dfe6e9';
-            ctx.fillRect(500, 40, 440, 320);
-            ctx.fillStyle = '#b2bec3';
-            ctx.fillRect(500, 30, 440, 20); // Карниз
-
-            // Панорамные окна коттеджа
-            ctx.fillStyle = '#0984e3';
-            ctx.fillRect(530, 70, 160, 120);
-            ctx.fillRect(730, 70, 180, 120);
-
-            // Дверь в баню коттеджа с надписью
-            ctx.fillStyle = '#6d4c41';
-            ctx.fillRect(540, 210, 85, 150);
-            ctx.fillStyle = '#fbc531';
-            ctx.font = 'bold 12px Arial';
-            ctx.fillText('ВХОД В БАНЮ', 542, 235);
-
-            // Терраса из плитки
-            ctx.fillStyle = '#636e72';
-            ctx.fillRect(0, 340, canvas.width, 200);
-
-            // Бассейн с лазурной прозрачной водой и бликами
-            ctx.fillStyle = '#00cec9';
-            ctx.beginPath();
-            ctx.roundRect(40, 370, 420, 140, 25);
-            ctx.fill();
-            ctx.strokeStyle = '#81ecec';
-            ctx.lineWidth = 6;
-            ctx.stroke();
-
-            // Водные волны
-            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-            ctx.lineWidth = 2;
-            let waveTime = Date.now() * 0.003;
-            for (let i = 0; i < 3; i++) {
-                ctx.beginPath();
-                ctx.arc(150 + i * 90, 440 + Math.sin(waveTime + i) * 6, 40, 0.2, Math.PI * 0.8);
-                ctx.stroke();
-            }
-
-            // Мужики из бани отдыхают рядом
-            drawChillingBros(540, 420);
-
-            // Кабиныч сидит на шезлонге
-            drawKabinych(720, 380);
-
-            // ПАНТЕРА (девушка с лишним весом, стильный пучок на голове, обнимашки)
-            drawPanther(360, 330, isHuggingPanther);
-
-            if (hugTimer > 0) {
-                hugTimer--;
-                if (hugTimer === 0) isHuggingPanther = false;
-                // Летающие сердечки
-                for (let i = 0; i < 5; i++) {
-                    ctx.fillStyle = '#e84393';
-                    ctx.font = '28px Arial';
-                    ctx.fillText('❤️', 330 + i * 25, 260 - (Date.now() % 50));
-                }
-            }
-        }
-
-        function drawPanther(x, y, hugging) {
-            ctx.save();
-            ctx.translate(x, y);
-
-            if (hugging) {
-                // Анимация объятий (качается от радости)
-                ctx.rotate(Math.sin(Date.now() * 0.01) * 0.08);
-            }
-
-            // Пышное тело с формами (красивое бордовое платье)
-            ctx.fillStyle = '#8e24aa';
-            ctx.beginPath();
-            ctx.ellipse(0, 40, 38, 54, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Пышная грудь и талия
-            ctx.fillStyle = '#ab47bc';
-            ctx.beginPath();
-            ctx.ellipse(0, 18, 30, 24, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Голова и милое лицо
-            ctx.fillStyle = '#f8c291';
-            ctx.beginPath();
-            ctx.arc(0, -24, 22, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Макияж: глаза со стрелками и румянец
-            ctx.fillStyle = '#000';
-            ctx.beginPath();
-            ctx.arc(-8, -26, 3, 0, Math.PI * 2);
-            ctx.arc(8, -26, 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#e84393';
-            ctx.beginPath();
-            ctx.arc(-14, -18, 5, 0, Math.PI * 2);
-            ctx.arc(14, -18, 5, 0, Math.PI * 2);
-            ctx.fill();
-            // Помада
-            ctx.fillStyle = '#d63031';
-            ctx.fillRect(-6, -14, 12, 4);
-
-            // Фирменная прическа: ТУГОЙ ПУЧОК на макушке!
-            ctx.fillStyle = '#2d3436';
-            ctx.beginPath();
-            ctx.arc(0, -32, 23, Math.PI, 0); // волосы вокруг
-            ctx.fill();
-            // Сам высокий пучок
-            ctx.beginPath();
-            ctx.arc(0, -56, 14, 0, Math.PI * 2);
-            ctx.fill();
-            // Резинка для пучка
-            ctx.fillStyle = '#f1c40f';
-            ctx.fillRect(-8, -46, 16, 5);
-
-            // Руки
-            ctx.strokeStyle = '#f8c291';
-            ctx.lineWidth = 9;
-            ctx.beginPath();
-            if (hugging) {
-                // Широко раскрытые руки для объятий
-                ctx.moveTo(-25, 20);
-                ctx.lineTo(-50, 0);
-                ctx.moveTo(25, 20);
-                ctx.lineTo(50, 0);
-            } else {
-                ctx.moveTo(-25, 20);
-                ctx.lineTo(-35, 45);
-                ctx.moveTo(25, 20);
-                ctx.lineTo(35, 45);
-            }
-            ctx.stroke();
-
-            // Имя над головой
-            ctx.fillStyle = '#ffdd59';
-            ctx.font = 'bold 18px Arial';
-            ctx.fillText('ПАНТЕРА', -38, -72);
-
-            ctx.restore();
-        }
-
-        function drawChillingBros(x, y) {
-            ctx.save();
-            ctx.translate(x, y);
-            // Мужик в белом халате отдыхает после бани
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, 36, 65);
-            ctx.fillStyle = '#db9b58';
-            ctx.beginPath();
-            ctx.arc(18, -14, 15, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#1e272e';
-            ctx.fillRect(8, -18, 20, 6); // Тюбетейка/шапка
-            ctx.restore();
-        }
-
-        // 4. Второй этаж: Прыжки на роскошной кожаной кровати
-        function drawLeatherBedScene() {
-            // Элитные обои спальни второго этажа
-            let wall = ctx.createLinearGradient(0, 0, 0, 380);
-            wall.addColorStop(0, '#2c3e50');
-            wall.addColorStop(1, '#34495e');
-            ctx.fillStyle = wall;
-            ctx.fillRect(0, 0, canvas.width, 380);
-
-            // Дорогой деревянный паркет
-            ctx.fillStyle = '#5c3d24';
-            ctx.fillRect(0, 380, canvas.width, 160);
-
-            // Изголовье большой кожаной кровати (каретная стяжка)
-            ctx.fillStyle = '#4b2810';
-            ctx.beginPath();
-            ctx.roundRect(140, 100, 680, 200, 20);
-            ctx.fill();
-            ctx.strokeStyle = '#271202';
-            ctx.lineWidth = 5;
-            ctx.stroke();
-
-            // Стяжки и пуговицы на коже
-            ctx.fillStyle = '#f39c12';
-            for (let r = 130; r < 280; r += 45) {
-                for (let c = 180; c < 800; c += 60) {
-                    ctx.beginPath();
-                    ctx.arc(c, r, 4, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            }
-
-            // Физика пружинящего кожаного матраса
-            bedJumpY += 4 * bedJumpDir;
-            if (bedJumpY > 22 || bedJumpY < -22) {
-                bedJumpDir *= -1;
-                playSfx('spring');
-            }
-
-            // Сам кожаный матрас (прогибается)
-            ctx.fillStyle = '#6e3c1b';
-            ctx.beginPath();
-            ctx.roundRect(100, 280 + bedJumpY * 0.3, 760, 140, 15);
-            ctx.fill();
-            ctx.strokeStyle = '#3d1c06';
-            ctx.lineWidth = 4;
-            ctx.stroke();
-
-            // Персонажи весело прыгают на кровати:
-            // 1. Пантера прыгает в центре
-            drawPanther(480, 230 + bedJumpY, true);
-
-            // 2. Кабиныч прыгает с пивом
-            drawKabinych(290, 210 - bedJumpY);
-
-            // 3. Мужик из бани в восторге
-            drawSaunaBrosJumping(680, 240 + bedJumpY);
-
-            // Надпись: ТАНЦУЙ ПАНТЕРА!
-            ctx.fillStyle = '#ff3838';
-            ctx.strokeStyle = '#fff';
-            ctx.lineWidth = 4;
-            ctx.font = 'bold 44px Impact, Arial Black';
-            let shoutX = 300 + Math.sin(Date.now() * 0.02) * 10;
-            ctx.strokeText('💥 ТАНЦУЙ ПАНТЕРА! 💥', shoutX, 70);
-            ctx.fillText('💥 ТАНЦУЙ ПАНТЕРА! 💥', shoutX, 70);
-        }
-
-        function drawSaunaBrosJumping(x, y) {
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.fillStyle = '#d99752';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 24, 38, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#db9b58';
-            ctx.beginPath();
-            ctx.arc(0, -42, 18, 0, Math.PI * 2);
-            ctx.fill();
-            // Шапка
-            ctx.fillStyle = '#ced6e0';
-            ctx.beginPath();
-            ctx.moveTo(-16, -48);
-            ctx.lineTo(0, -68);
-            ctx.lineTo(16, -48);
-            ctx.closePath();
-            ctx.fill();
-            // Вскинутые руки от восторга
-            ctx.strokeStyle = '#d99752';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(-15, -20);
-            ctx.lineTo(-30, -55);
-            ctx.moveTo(15, -20);
-            ctx.lineTo(30, -55);
-            ctx.stroke();
-            ctx.restore();
-        }
-
-        // 5. Глава 3: Финал в школе с обнимашками
-        function drawSchoolFinale() {
-            drawSchoolBackground();
-
-            // Зрители на заднем плане у шкафчиков: Кабиныч с пивом, мужик из бани и Пантера
-            drawKabinych(760, 260);
-            drawSaunaBrosJumping(870, 310);
-            drawPanther(640, 310, isHuggingPanther);
-
-            // Тимофей и Кобилджон на переднем плане
-            if (!isHuggingPanther) {
-                // Тимофей догоняет Кобилджоона
-                kob.x = 380 + Math.sin(Date.now() * 0.005) * 40;
-                tim.x = 240 + Math.sin(Date.now() * 0.005) * 40;
-                tim.swing += 0.2;
-                spawnTomatoJuice(kob.x, kob.y);
-            } else {
-                // Тимофей подбежал и обнимает Пантеру!
-                tim.x = 590;
-                kob.x = 450;
-            }
-
-            drawKobildzhon();
-            drawTimofey();
-            updateAndDrawJuice();
-
-            // Праздничный баннер
-            ctx.fillStyle = '#2ed573';
-            ctx.strokeStyle = '#000';
-            ctx.lineWidth = 3;
-            ctx.font = 'bold 24px Arial';
-            ctx.strokeText('🎉 Вся банда в сборе: Баня, Паджеро, Пантера и Школа! 🎉', 150, 45);
-            ctx.fillText('🎉 Вся банда в сборе: Баня, Паджеро, Пантера и Школа! 🎉', 150, 45);
-        }
-
-        // Главный цикл САГИ
-        function sagaLoop() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            if (sagaChapter === 1) {
-                drawSaunaScene();
-            } else if (sagaChapter === 2) {
-                drawPajeroCutscene("Кабиныч везет пацанов из бани в коттедж!");
-            } else if (sagaChapter === 3) {
-                drawCottageScene();
-            } else if (sagaChapter === 4) {
-                drawLeatherBedScene();
-            } else if (sagaChapter === 5) {
-                drawPajeroCutscene("Мчат на Паджеро в школу на разборку!");
-            } else if (sagaChapter === 6) {
-                drawSchoolFinale();
-            }
-
-            animId = requestAnimationFrame(sagaLoop);
-        }
-
-        // ==========================================
-        //  ПЕРЕКЛЮЧЕНИЕ РЕЖИМОВ И МЕНЮ
-        // ==========================================
-
-        function selectGame(gameNum) {
-            getAudioContext(); // Активируем звук по клику пользователя
-            menuOverlay.style.display = 'none';
-            currentGame = gameNum;
-
-            if (animId) cancelAnimationFrame(animId);
-
-            if (gameNum === 1) {
-                resetGame1();
-                gameLoop1();
-            } else if (gameNum === 2) {
-                startSaga();
-                sagaLoop();
-            }
-        }
-
-        function returnToMenu() {
-            if (animId) cancelAnimationFrame(animId);
-            window.speechSynthesis.cancel();
-            currentGame = 0;
-            menuOverlay.style.display = 'flex';
-            hud.textContent = "Выберите игру в меню";
-            dynamicControls.innerHTML = '';
-        }
-    </script>
-</body>
-</html>
+      }
+    } else if (Math.hypot(player.x - b.x, player.y - b.y) < 20) {
+      damagePlayer(b.dmg); b.active = false;
+    }
+  }
+}
+
+function updateParticles(dt) {
+  for (const p of particles) {
+    if (!p.active) continue;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    p.vx *= 0.94; p.vy *= 0.94;
+    if (p.life <= 0) p.active = false;
+  }
+}
+
+/* ==================== РЕНДЕРИНГ ==================== */
+function getNightFactor() {
+  // 0..1: 0 — день/закат, 1 — глубокая ночь
+  const t = worldTime / DAY_LEN;
+  if (t < 0.22) return t / 0.22 * 0.55;      // закат → сумерки
+  if (t < 0.65) return 0.55 + Math.sin(((t-0.22)/0.43)*Math.PI) * 0.45; // ночь
+  if (t < 0.85) return (1 - (t-0.65)/0.2) * 0.55; // рассвет
+  return 0.1;
+}
+
+function render() {
+  ctx.save();
+  const sx = (Math.random()-0.5) * camera.shake;
+  const sy = (Math.random()-0.5) * camera.shake;
+
+  // Заливка неба/фона
+  const night = getNightFactor();
+  ctx.fillStyle = interior ? '#110621' : (night > 0.6 ? '#0e0720' : '#1a1033');
+  ctx.fillRect(0, 0, viewW, viewH);
+
+  ctx.translate(Math.round(viewW/2 - camera.x + sx), Math.round(viewH/2 - camera.y + sy));
+
+  if (interior && interior.id === 'club') {
+    renderClubInterior();
+  } else {
+    renderCity(night);
+  }
+
+  // Пули
+  ctx.fillStyle = COLORS.amber;
+  for (const b of bullets) {
+    if (!b.active) continue;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Частицы
+  for (const p of particles) {
+    if (!p.active) continue;
+    const a = clamp(p.life / p.max, 0, 1);
+    ctx.globalAlpha = a;
+    if (p.type === 'heart') {
+      ctx.fillStyle = COLORS.magenta;
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText('❤', p.x, p.y);
+    } else if (p.type === 'bill') {
+      ctx.fillStyle = COLORS.green;
+      ctx.fillRect(p.x-5, p.y-3, 10, 6);
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // Атмосфера: закат / ночь градиент и зерно
+  if (!interior) {
+    const g = ctx.createLinearGradient(0, 0, 0, viewH);
+    if (night < 0.45) {
+      g.addColorStop(0, `rgba(255,122,60,${0.14*(1-night)})`);
+      g.addColorStop(1, `rgba(255,46,136,${0.1})`);
+    } else {
+      g.addColorStop(0, `rgba(15,8,38,${(night-0.35)*0.45})`);
+      g.addColorStop(1, `rgba(26,16,51,${(night-0.35)*0.32})`);
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
+
+  // Спидлайны на высокой скорости
+  if (player.vehicle && Math.abs(player.vehicle.speed) > 360) {
+    ctx.strokeStyle = 'rgba(0,229,255,0.28)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 10; i++) {
+      const lx = Math.random()*viewW, ly = Math.random()*viewH;
+      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx - Math.cos(player.angle)*45, ly - Math.sin(player.angle)*45); ctx.stroke();
+    }
+  }
+
+  // Зерно плёнки (только med/high)
+  if (settings.quality !== 'low') {
+    const pat = ctx.createPattern(grainCanvas, 'repeat');
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
+
+  // Стрелка направления к цели миссии
+  if (!interior && player.activeMission && missionData) {
+    drawWaypointArrow(missionData.targetX, missionData.targetY, COLORS.red);
+  }
+  if (!interior && taxiRace) {
+    drawWaypointArrow(taxiRace.targetX, taxiRace.targetY, COLORS.amber);
+  }
+
+  renderMinimap();
+}
+
+function drawWaypointArrow(tx, ty, color) {
+  const dx = tx - camera.x, dy = ty - camera.y;
+  if (Math.abs(dx) < viewW*0.42 && Math.abs(dy) < viewH*0.42) return;
+  const a = Math.atan2(dy, dx);
+  const r = Math.min(viewW, viewH) * 0.36;
+  const ax = viewW/2 + Math.cos(a)*r, ay = viewH/2 + Math.sin(a)*r;
+  ctx.save();
+  ctx.translate(ax, ay); ctx.rotate(a);
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -9); ctx.lineTo(-6, 0); ctx.lineTo(-10, 9); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function renderCity(night) {
+  // Основа земли и пляж с анимированным океаном
+  ctx.fillStyle = '#251a40';
+  ctx.fillRect(0, 0, 3360, WORLD_H);
+
+  // Песок пляжа
+  ctx.fillStyle = COLORS.sand;
+  ctx.fillRect(3360, 0, 320, WORLD_H);
+
+  // Океан (восток)
+  const og = ctx.createLinearGradient(3650, 0, WORLD_W, 0);
+  og.addColorStop(0, '#00b4d8'); og.addColorStop(0.5, '#0077b6'); og.addColorStop(1, '#023e8a');
+  ctx.fillStyle = og;
+  ctx.fillRect(3650, 0, WORLD_W - 3650, WORLD_H);
+  // Пена волн
+  const wave = Math.sin(worldTime * 2.2) * 14;
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(3665 + wave, 0); ctx.lineTo(3665 + wave, WORLD_H); ctx.stroke();
+
+  // Вода порта (юг)
+  ctx.fillStyle = '#0c2340';
+  ctx.fillRect(0, 3650, WORLD_W, WORLD_H - 3650);
+
+  // Дороги и тротуары
+  ctx.fillStyle = '#4c4363';
+  for (const r of roadCoords) {
+    ctx.fillRect(r - ROAD_W/2 - 22, 0, ROAD_W + 44, WORLD_H);
+    ctx.fillRect(0, r - ROAD_W/2 - 22, 3360, ROAD_W + 44);
+  }
+  ctx.fillStyle = '#201b2e';
+  for (const r of roadCoords) {
+    ctx.fillRect(r - ROAD_W/2, 0, ROAD_W, WORLD_H);
+    ctx.fillRect(0, r - ROAD_W/2, 3360, ROAD_W);
+  }
+  // Разметка дорог
+  ctx.strokeStyle = 'rgba(255,200,87,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([28, 22]);
+  for (const r of roadCoords) {
+    ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(r, WORLD_H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, r); ctx.lineTo(3360, r); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Отражения неона на «мокром» асфальте ночью
+  if (night > 0.3 && settings.quality !== 'low') {
+    for (const b of buildings) {
+      if (!b.neon || Math.abs(b.x - camera.x) > viewW || Math.abs(b.y - camera.y) > viewH) continue;
+      ctx.fillStyle = b.neon;
+      ctx.globalAlpha = 0.08 * night;
+      ctx.fillRect(b.x - 10, b.y + b.h + 6, b.w + 20, 48);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Следы юза
+  ctx.fillStyle = 'rgba(10,5,15,0.6)';
+  for (const s of skidMarks) {
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a); ctx.fillRect(-10, -10, 20, 4); ctx.fillRect(-10, 6, 20, 4); ctx.restore();
+  }
+
+  // Контейнеры в порту
+  for (const c of containers) {
+    if (Math.abs(c.x - camera.x) > viewW) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(c.x+8, c.y+10, c.w, c.h);
+    ctx.fillStyle = c.color; ctx.fillRect(c.x, c.y, c.w, c.h);
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.strokeRect(c.x, c.y, c.w, c.h);
+  }
+
+  // Светофоры
+  for (const l of lights) {
+    if (Math.abs(l.x - camera.x) > viewW*0.8 || Math.abs(l.y - camera.y) > viewH*0.8) continue;
+    const ph = getLightGreenNS(l);
+    ctx.fillStyle = ph === 'ns' ? COLORS.green : ph === 'yellow' ? COLORS.amber : COLORS.red;
+    ctx.beginPath(); ctx.arc(l.x + ROAD_W/2 + 8, l.y - ROAD_W/2 - 8, 5, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Кошельки
+  for (const pk of pickups) {
+    if (!pk.active) continue;
+    ctx.fillStyle = COLORS.green;
+    ctx.fillRect(pk.x-7, pk.y-5, 14, 10);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('$', pk.x-3, pk.y+4);
+  }
+
+  // Маркер гонки на такси
+  if (!taxiRace) {
+    ctx.fillStyle = COLORS.amber; ctx.globalAlpha = 0.7 + Math.sin(worldTime*4)*0.25;
+    ctx.beginPath(); ctx.arc(1650, 1600, 22, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#000'; ctx.font = 'bold 12px Rajdhani'; ctx.textAlign='center'; ctx.fillText('ГОНКА', 1650, 1604);
+  }
+
+  // Пешеходы
+  for (const p of peds) {
+    if (p.dead || Math.abs(p.x - camera.x) > viewW*0.7 || Math.abs(p.y - camera.y) > viewH*0.7) continue;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(3, 4, 8, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#f2c6a0'; ctx.beginPath(); ctx.arc(3, 0, 4.5, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Машины
+  for (const v of vehicles) {
+    if (v.dead || Math.abs(v.x - camera.x) > viewW*0.8 || Math.abs(v.y - camera.y) > viewH*0.8) continue;
+    drawVehicle(v.x, v.y, v.angle, v.type, v.color, night, false, !!v.missionTag);
+  }
+
+  // Копы
+  for (const c of cops) {
+    drawVehicle(c.x, c.y, c.angle, 'sedan', '#14192d', night, true, false, c.siren);
+    // Конус зрения
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.angle);
+    ctx.fillStyle = 'rgba(255,59,92,0.09)';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0, 0, 260, -0.45, 0.45); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  // Блокпосты
+  for (const rb of roadblocks) {
+    ctx.save(); ctx.translate(rb.x, rb.y); ctx.rotate(rb.angle);
+    ctx.fillStyle = COLORS.orange; ctx.fillRect(-55, -10, 110, 20);
+    ctx.fillStyle = '#fff'; for (let x=-45; x<45; x+=26) ctx.fillRect(x, -10, 10, 20);
+    ctx.restore();
+  }
+
+  // Игрок (если пешком)
+  if (!player.vehicle) drawPlayer(player.x, player.y, player.angle);
+
+  // Псевдо-3D здания со смещёнными крышами и длинными тенями на закате
+  const ox = (camera.x) * 0.04, oy = -20;
+  for (const b of buildings) {
+    if (Math.abs(b.x + b.w/2 - camera.x) > viewW*0.85 || Math.abs(b.y + b.h/2 - camera.y) > viewH*0.85) continue;
+    const h = b.height;
+    // Длинная закатная тень
+    if (settings.quality !== 'low') {
+      ctx.fillStyle = 'rgba(8,4,20,0.42)';
+      ctx.fillRect(b.x + h*0.65, b.y + h*0.45, b.w, b.h);
+    }
+    // Боковая грань
+    ctx.fillStyle = '#18102c';
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    // Смещённая крыша
+    const rx = b.x - (b.x + b.w/2 - camera.x) * (h/900);
+    const ry = b.y - h*0.35;
+    ctx.fillStyle = b.color;
+    ctx.fillRect(rx, ry, b.w, b.h);
+    ctx.strokeStyle = b.neon || 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = b.neon ? 2.5 : 1;
+    ctx.strokeRect(rx, ry, b.w, b.h);
+
+    if (b.sign) {
+      ctx.save();
+      ctx.fillStyle = b.neon || '#fff';
+      ctx.font = 'bold 15px Righteous, sans-serif';
+      ctx.textAlign = 'center';
+      const pulse = b.sign === 'NEON UNICORN' ? (0.75 + Math.sin(worldTime*5)*0.25) : 1;
+      ctx.globalAlpha = pulse;
+      ctx.fillText(b.sign, rx + b.w/2, ry + b.h/2 + 5);
+      ctx.restore();
+    }
+  }
+
+  // Пальмы
+  for (const pm of palms) {
+    if (Math.abs(pm.x - camera.x) > viewW*0.8 || Math.abs(pm.y - camera.y) > viewH*0.8) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.arc(pm.x+10, pm.y+10, pm.r*0.8, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = COLORS.green; ctx.lineWidth = 6;
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI/3 + Math.sin(worldTime*1.3 + pm.x)*0.06;
+      ctx.beginPath(); ctx.moveTo(pm.x, pm.y); ctx.lineTo(pm.x + Math.cos(a)*pm.r, pm.y + Math.sin(a)*pm.r); ctx.stroke();
+    }
+    ctx.fillStyle = '#5c4033'; ctx.beginPath(); ctx.arc(pm.x, pm.y, 4, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Светящиеся круги дверей спец-локаций
+  drawDoorMarker(locations.club.x, locations.club.y+88, COLORS.magenta);
+  drawDoorMarker(locations.ammu.x, locations.ammu.y+75, COLORS.amber);
+  drawDoorMarker(locations.garage.x, locations.garage.y+80, COLORS.cyan);
+  drawDoorMarker(locations.safehouse.x, locations.safehouse.y+80, COLORS.green);
+  drawDoorMarker(locations.diner.x, locations.diner.y+75, COLORS.orange);
+
+  // Маркер цели миссии
+  if (player.activeMission && missionData) {
+    drawDoorMarker(missionData.targetX, missionData.targetY, COLORS.red, 34);
+  }
+  if (taxiRace) drawDoorMarker(taxiRace.targetX, taxiRace.targetY, COLORS.amber, 38);
+}
+
+function drawDoorMarker(x, y, color, baseR=20) {
+  const r = baseR + Math.sin(worldTime*4.5)*4;
+  ctx.strokeStyle = color; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.stroke();
+}
+
+function drawVehicle(x, y, a, type, color, night, isCop, isMission, siren=0) {
+  const spec = VEHICLE_TYPES[type] || VEHICLE_TYPES.sedan;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  ctx.fillRect(-spec.h/2+4, -spec.w/2+5, spec.h, spec.w);
+  ctx.fillStyle = color;
+  ctx.fillRect(-spec.h/2, -spec.w/2, spec.h, spec.w);
+  // Крыша и стёкла
+  ctx.fillStyle = 'rgba(15,20,40,0.8)';
+  ctx.fillRect(-spec.h/4, -spec.w/2+4, spec.h/2, spec.w-8);
+  ctx.fillStyle = color;
+  ctx.fillRect(-spec.h/6, -spec.w/2+6, spec.h/3, spec.w-12);
+
+  if (isMission) {
+    ctx.strokeStyle = COLORS.red; ctx.lineWidth = 3;
+    ctx.strokeRect(-spec.h/2-3, -spec.w/2-3, spec.h+6, spec.w+6);
+  }
+  if (isCop) {
+    const redOn = Math.sin(siren) > 0;
+    ctx.fillStyle = redOn ? COLORS.red : COLORS.cyan;
+    ctx.fillRect(-4, -spec.w/2+5, 8, spec.w/2-5);
+    ctx.fillStyle = redOn ? COLORS.cyan : COLORS.red;
+    ctx.fillRect(-4, 0, 8, spec.w/2-5);
+  }
+  // Фары ночью
+  if (night > 0.3) {
+    ctx.fillStyle = 'rgba(255,245,180,0.16)';
+    ctx.beginPath(); ctx.moveTo(spec.h/2, -spec.w/2+4); ctx.lineTo(spec.h/2+110, -spec.w-18); ctx.lineTo(spec.h/2+110, spec.w+18); ctx.lineTo(spec.h/2, spec.w/2-4); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPlayer(x, y, a) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.arc(3, 4, 11, 0, Math.PI*2); ctx.fill();
+  // Тело в стиле Vice (бирюзовый пиджак)
+  ctx.fillStyle = COLORS.cyan;
+  ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#f2c6a0';
+  ctx.beginPath(); ctx.arc(4, 0, 6, 0, Math.PI*2); ctx.fill();
+  if (player.punchAnim > 0) {
+    ctx.fillStyle = COLORS.amber;
+    ctx.beginPath(); ctx.arc(16, 4, 6, 0, Math.PI*2); ctx.fill();
+  }
+  if (player.hasPistol) {
+    ctx.fillStyle = '#222'; ctx.fillRect(8, 3, 12, 4);
+  }
+  ctx.restore();
+}
+
+/* ==================== РЕНДЕР КЛУБА «NEON UNICORN» ==================== */
+function renderClubInterior() {
+  const W = 1600, H = 1000;
+  // Пол
+  ctx.fillStyle = '#16092a'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = COLORS.magenta; ctx.lineWidth = 10; ctx.strokeRect(10, 10, W-20, H-20);
+
+  // Танцпол (подсвеченные плитки в такт биту 120 BPM)
+  const beat = Math.floor(worldTime * 2);
+  for (let gx = 0; gx < 10; gx++) {
+    for (let gy = 0; gy < 6; gy++) {
+      const lit = (gx + gy + beat) % 3 === 0;
+      ctx.fillStyle = lit ? ((gx+gy)%2===0 ? 'rgba(255,46,136,0.34)' : 'rgba(0,229,255,0.28)') : 'rgba(40,20,70,0.45)';
+      ctx.fillRect(500 + gx*60, 410 + gy*60, 56, 56);
+    }
+  }
+
+  // Главная сцена с 3 шестами
+  ctx.fillStyle = '#2a0f44'; ctx.fillRect(460, 160, 680, 195);
+  ctx.strokeStyle = COLORS.cyan; ctx.lineWidth = 4; ctx.strokeRect(460, 160, 680, 195);
+
+  // DJ-будка сверху
+  ctx.fillStyle = '#1b1138'; ctx.fillRect(680, 55, 240, 70);
+  ctx.fillStyle = COLORS.cyan; ctx.font = 'bold 16px Righteous'; ctx.textAlign='center'; ctx.fillText('DJ BOOTH', 800, 96);
+
+  // Стилизованные силуэты танцовщиц в сценических костюмах (без обнажёнки)
+  for (const d of clubDancers) {
+    // Шест
+    ctx.strokeStyle = '#d9e6ff'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(d.poleX, d.poleY - 60); ctx.lineTo(d.poleX, d.poleY + 50); ctx.stroke();
+    // 8-счётная хореография в такт биту
+    const ph = worldTime * 2.4 + d.phase;
+    const ox = Math.sin(ph) * 18;
+    const oy = Math.cos(ph * 2) * 8;
+    const cx = d.poleX + ox, cy = d.poleY + oy;
+    // Неоновый ореол
+    ctx.fillStyle = d.color; ctx.globalAlpha = 0.2;
+    ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+    // Сценический силуэт (стилизованный костюм/платье)
+    ctx.fillStyle = d.color;
+    ctx.beginPath(); ctx.moveTo(cx-10, cy+16); ctx.lineTo(cx+10, cy+16); ctx.lineTo(cx+5, cy-4); ctx.lineTo(cx-5, cy-4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1a0b2e'; ctx.beginPath(); ctx.arc(cx, cy-11, 7, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = d.color; ctx.lineWidth = 2; ctx.stroke();
+    // Руки в движении
+    ctx.strokeStyle = d.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx, cy-2); ctx.lineTo(d.poleX, d.poleY-12); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Rajdhani'; ctx.fillText(d.name, d.poleX, d.poleY + 68);
+  }
+
+  // Объёмные вращающиеся конусы прожекторов
+  if (settings.quality !== 'low') {
+    for (let i = 0; i < 3; i++) {
+      const a = Math.sin(worldTime * 0.9 + i * 2.1) * 0.55;
+      ctx.save(); ctx.translate(560 + i*240, 20); ctx.rotate(a);
+      const sg = ctx.createLinearGradient(0, 0, 0, 420);
+      sg.addColorStop(0, i%2===0 ? 'rgba(255,46,136,0.22)' : 'rgba(0,229,255,0.22)');
+      sg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(-105, 420); ctx.lineTo(105, 420); ctx.lineTo(12, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Барная стойка (слева)
+  ctx.fillStyle = '#2d1547'; ctx.fillRect(140, 410, 150, 240);
+  ctx.strokeStyle = COLORS.cyan; ctx.strokeRect(140, 410, 150, 240);
+  ctx.fillStyle = COLORS.cyan; ctx.font = 'bold 18px Righteous'; ctx.fillText('БАР', 215, 535);
+
+  // Кабинет менеджера (северо-запад)
+  ctx.fillStyle = '#211442'; ctx.fillRect(140, 160, 170, 140);
+  ctx.strokeStyle = COLORS.amber; ctx.strokeRect(140, 160, 170, 140);
+  ctx.fillStyle = COLORS.amber; ctx.font = 'bold 14px Righteous'; ctx.fillText('МЕНЕДЖЕР', 225, 235);
+
+  // Коридор приватных комнат (справа)
+  ctx.fillStyle = '#310d3d'; ctx.fillRect(1280, 400, 180, 250);
+  ctx.strokeStyle = COLORS.magenta; ctx.strokeRect(1280, 400, 180, 250);
+  ctx.fillStyle = COLORS.magenta; ctx.font = 'bold 15px Righteous'; ctx.fillText('PRIVATE', 1370, 520);
+  ctx.fillStyle = '#fff'; ctx.font = '13px Rajdhani'; ctx.fillText('$200', 1370, 542);
+
+  // Выход
+  drawDoorMarker(800, 925, COLORS.green, 28);
+  ctx.fillStyle = COLORS.green; ctx.font = 'bold 14px Righteous'; ctx.fillText('ВЫХОД', 800, 930);
+
+  // Подсветка точек интеракции
+  drawDoorMarker(800, 365, COLORS.amber, 24);
+  drawDoorMarker(260, 520, COLORS.cyan, 22);
+  drawDoorMarker(1340, 520, COLORS.magenta, 22);
+  drawDoorMarker(260, 230, COLORS.amber, 22);
+
+  // Игрок
+  drawPlayer(player.x, player.y, player.angle);
+}
+
+/* ==================== МИНИКАРТА И БОЛЬШАЯ КАРТА ==================== */
+function renderMinimap() {
+  const c = miniCtx;
+  c.fillStyle = '#120926'; c.fillRect(0, 0, 160, 160);
+  const scale = 0.04;
+  c.save(); c.translate(80 - player.x*scale, 80 - player.y*scale);
+  if (!interior) {
+    c.fillStyle = '#2f2745';
+    for (const r of roadCoords) { c.fillRect(r*scale-2, 0, 4, WORLD_H*scale); c.fillRect(0, r*scale-2, WORLD_W*scale, 4); }
+    Object.values(locations).forEach(l => {
+      c.fillStyle = l.color; c.beginPath(); c.arc(l.x*scale, l.y*scale, 4, 0, Math.PI*2); c.fill();
+    });
+    for (const cp of cops) { c.fillStyle = '#ff3b5c'; c.fillRect(cp.x*scale-2, cp.y*scale-2, 4, 4); }
+    if (player.activeMission && missionData) {
+      c.fillStyle = COLORS.red; c.beginPath(); c.arc(missionData.targetX*scale, missionData.targetY*scale, 5.5, 0, Math.PI*2); c.fill();
+    }
+  }
+  c.restore();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(80, 80, 4, 0, Math.PI*2); c.fill();
+}
+
+function drawFullMap() {
+  const c = fullMapCtx, s = 320 / WORLD_W;
+  c.fillStyle = '#120926'; c.fillRect(0, 0, 320, 320);
+  c.fillStyle = COLORS.sand; c.fillRect(3360*s, 0, 320*s, 320);
+  c.fillStyle = '#0077b6'; c.fillRect(3650*s, 0, 350*s, 320);
+  c.fillStyle = '#2f2745';
+  for (const r of roadCoords) { c.fillRect(r*s-3, 0, 6, 320); c.fillRect(0, r*s-3, 320, 6); }
+  Object.values(locations).forEach(l => {
+    c.fillStyle = l.color; c.beginPath(); c.arc(l.x*s, l.y*s, 6, 0, Math.PI*2); c.fill();
+  });
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(player.x*s, player.y*s, 5, 0, Math.PI*2); c.fill();
+}
+
+/* ==================== HUD ==================== */
+function updateHUD() {
+  document.getElementById('moneyTxt').textContent = `$${player.money}`;
+  document.getElementById('hpBar').style.width = `${clamp(player.hp/player.maxHp*100, 0, 100)}%`;
+  document.getElementById('arBar').style.width = `${clamp(player.armo
