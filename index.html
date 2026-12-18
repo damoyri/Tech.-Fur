@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -68,6 +69,7 @@
     border-radius: 6px; text-transform: uppercase;
     box-shadow: 0 0 14px rgba(0,229,255,0.25);
     transition: transform .1s, background .15s, box-shadow .15s;
+    position: relative; z-index: 45; pointer-events: auto; touch-action: manipulation;
   }
   .btn:hover { background: var(--cyan); color: #0b0618; box-shadow: 0 0 22px rgba(0,229,255,0.7); transform: translateY(-1px); }
   .btn.magenta { border-color: var(--magenta); box-shadow: 0 0 14px rgba(255,46,136,0.3); }
@@ -225,8 +227,10 @@
   /* Переход fade */
   #fadeLayer {
     position: fixed; inset: 0; background: #090414; opacity: 0;
-    pointer-events: none; z-index: 60; transition: opacity .35s ease;
+    pointer-events: none !important; z-index: 60; transition: opacity .35s ease;
+    display: none;
   }
+  #fadeLayer.on { display: block; opacity: 1; }
   #fadeLayer.on { opacity: 1; }
 
   /* Мобильное тач-управление */
@@ -323,8 +327,8 @@
   <div class="logo">NEON VICE</div>
   <div class="logo-sub">SUNSET HEIST</div>
   <div>
-    <button class="btn magenta" id="startNewBtn">НОВАЯ ИГРА</button>
-    <button class="btn" id="continueBtn" style="display:none">ПРОДОЛЖИТЬ</button>
+    <button type="button" class="btn magenta" id="startNewBtn" onclick="window._startGame && window._startGame(false)">НОВАЯ ИГРА</button>
+    <button type="button" class="btn" id="continueBtn" style="display:none" onclick="window._startGame && window._startGame(true)">ПРОДОЛЖИТЬ</button>
   </div>
   <div class="controls-hint">
     <b>WASD / Стрелки</b> — движение • <b>Shift</b> — бег • <b>F</b> — машина • <b>E</b> — вход / действие<br>
@@ -945,10 +949,11 @@ function toast(msg, color = COLORS.cyan) {
 
 function doFade(cb) {
   const f = document.getElementById('fadeLayer');
-  f.classList.add('on');
+  f.style.display = 'block';
+  requestAnimationFrame(() => f.classList.add('on'));
   setTimeout(() => {
     cb();
-    setTimeout(() => f.classList.remove('on'), 120);
+    setTimeout(() => { f.classList.remove('on'); setTimeout(() => { f.style.display = 'none'; }, 350); }, 120);
   }, 340);
 }
 
@@ -2451,12 +2456,3 @@ function drawFullMap() {
   for (const r of roadCoords) { c.fillRect(r*s-3, 0, 6, 320); c.fillRect(0, r*s-3, 320, 6); }
   Object.values(locations).forEach(l => {
     c.fillStyle = l.color; c.beginPath(); c.arc(l.x*s, l.y*s, 6, 0, Math.PI*2); c.fill();
-  });
-  c.fillStyle = '#fff'; c.beginPath(); c.arc(player.x*s, player.y*s, 5, 0, Math.PI*2); c.fill();
-}
-
-/* ==================== HUD ==================== */
-function updateHUD() {
-  document.getElementById('moneyTxt').textContent = `$${player.money}`;
-  document.getElementById('hpBar').style.width = `${clamp(player.hp/player.maxHp*100, 0, 100)}%`;
-  document.getElementById('arBar').style.width = `${clamp(player.armo
