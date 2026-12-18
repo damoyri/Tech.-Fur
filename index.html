@@ -2455,4 +2455,143 @@ function drawFullMap() {
   c.fillStyle = '#0077b6'; c.fillRect(3650*s, 0, 350*s, 320);
   c.fillStyle = '#2f2745';
   for (const r of roadCoords) { c.fillRect(r*s-3, 0, 6, 320); c.fillRect(0, r*s-3, 320, 6); }
-  Object.values(l
+  Object.values(locations).forEach(l => {
+    c.fillStyle = l.color; c.beginPath(); c.arc(l.x*s, l.y*s, 6, 0, Math.PI*2); c.fill();
+  });
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(player.x*s, player.y*s, 5, 0, Math.PI*2); c.fill();
+}
+
+/* ==================== HUD ==================== */
+function updateHUD() {
+  document.getElementById('moneyTxt').textContent = `$${player.money}`;
+  document.getElementById('hpBar').style.width = `${clamp(player.hp/player.maxHp*100, 0, 100)}%`;
+  document.getElementById('arBar').style.width = `${clamp(player.armor/player.maxArmor*100, 0, 100)}%`;
+  document.getElementById('weaponTxt').textContent = player.hasPistol ? `ПИСТОЛЕТ • ${player.ammo}` : 'КУЛАКИ';
+  document.getElementById('vipBadge').style.display = player.vip ? 'inline-block' : 'none';
+  document.getElementById('districtTxt').textContent = interior ? 'NEON UNICORN (КЛУБ 21+)' : getDistrict(player.x, player.y);
+
+  let sHtml = '';
+  for (let i = 1; i <= 5; i++) sHtml += `<span class="${i<=player.wanted ? 'star-on' : 'star-off'}">★</span>`;
+  document.getElementById('starsTxt').innerHTML = sHtml;
+
+  const totalMin = Math.floor((worldTime / DAY_LEN) * 24 * 60 + 18*60) % (24*60);
+  const hh = String(Math.floor(totalMin/60)).padStart(2,'0');
+  const mm = String(totalMin%60).padStart(2,'0');
+  document.getElementById('clockTxt').textContent = `${hh}:${mm}`;
+
+  const pb = document.getElementById('promptBox');
+  if (player.nearInteract && !player.vehicle) {
+    pb.textContent = player.nearInteract.label;
+    pb.classList.remove('hidden');
+  } else {
+    pb.classList.add('hidden');
+  }
+
+  const mh = document.getElementById('missionHud');
+  if (player.activeMission && missionData) {
+    const tTxt = missionData.timer > 0 ? ` • ${Math.ceil(missionData.timer)}с` : '';
+    mh.textContent = `${player.activeMission.title}: ${missionData.hint}${tTxt}`;
+    mh.classList.remove('hidden');
+  } else if (taxiRace) {
+    mh.textContent = `Такси-гонка: к пляжу • ${Math.ceil(taxiRace.timer)}с`;
+    mh.classList.remove('hidden');
+  } else {
+    mh.classList.add('hidden');
+  }
+
+  document.getElementById('radioBar').classList.toggle('hidden', !player.vehicle);
+}
+
+/* ==================== ИГРОВОЙ ЦИКЛ И RESIZE ==================== */
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  viewW = window.innerWidth; viewH = window.innerHeight;
+  canvas.width = Math.round(viewW * dpr);
+  canvas.height = Math.round(viewH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+function loop(ts) {
+  if (!lastTime) lastTime = ts;
+  const rawDt = Math.min(0.05, (ts - lastTime) / 1000);
+  lastTime = ts;
+
+  acc += rawDt;
+  while (acc >= FIXED_DT) {
+    update(FIXED_DT);
+    acc -= FIXED_DT;
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* ==================== ИНИЦИАЛИЗАЦИЯ КНОПОК ==================== */
+window.addEventListener('error', function(ev) {
+  var d = document.getElementById('errBanner');
+  if (!d) {
+    d = document.createElement('div');
+    d.id = 'errBanner';
+    d.style.cssText = 'position:fixed;bottom:10px;left:10px;right:10px;background:#701028;color:#fff;padding:10px 14px;border:2px solid #ff3b5c;border-radius:8px;font-family:sans-serif;font-size:13px;z-index:9999;';
+    document.body.appendChild(d);
+  }
+  d.textContent = 'JS Error: ' + (ev.message || 'unknown') + ' (line ' + ev.lineno + ')';
+});
+
+function startNewOrContinue(useSave) {
+  if (state === 'play') return;
+  try { initAudio(); } catch (e) {}
+  try { if (useSave) applySave(loadSave()); } catch (e) {}
+  const ts = document.getElementById('titleScreen');
+  if (ts) { ts.classList.add('hidden'); ts.style.display = 'none'; }
+  const hud = document.getElementById('hud');
+  if (hud) { hud.classList.remove('hidden'); hud.style.display = 'block'; }
+  if (window._isTouchUI) document.getElementById('touchControls').classList.add('active');
+  state = 'play';
+  try {
+    if (!useSave) toast('Добро пожаловать в Vice Bay! Зайди в Убежище (зелёная иконка) для миссий или в NEON UNICORN!', COLORS.amber);
+  } catch (e) {}
+}
+
+window._startGame = startNewOrContinue;
+function bindTap(id, fn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const run = (e) => { if (e) { e.stopPropagation(); } fn(); };
+  el.addEventListener('click', run);
+  el.addEventListener('touchend', (e) => { e.preventDefault(); run(e); }, { passive: false });
+}
+bindTap('startNewBtn', () => startNewOrContinue(false));
+bindTap('continueBtn', () => startNewOrContinue(true));
+document.getElementById('muteBtn').addEventListener('click', () => { initAudio(); toggleMute(); });
+document.getElementById('resumeBtn').addEventListener('click', togglePause);
+document.getElementById('restartMissionBtn').addEventListener('click', () => {
+  if (player.activeMission) { const id = player.activeMission.id; togglePause(); window._startMission(id); }
+  else { toast('Нет активной миссии', COLORS.amber); }
+});
+document.getElementById('toTitleBtn').addEventListener('click', () => {
+  saveGame(); togglePause(); state = 'title';
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('touchControls').classList.remove('active');
+  const ts = document.getElementById('titleScreen'); ts.classList.remove('hidden'); ts.style.display = 'flex';
+});
+document.getElementById('bannerBtn').addEventListener('click', () => {
+  document.getElementById('bannerScreen').classList.add('hidden');
+  state = 'play';
+});
+document.getElementById('qualitySel').addEventListener('change', e => { settings.quality = e.target.value; saveGame(); });
+document.getElementById('diffSel').addEventListener('change', e => { settings.diff = e.target.value; saveGame(); });
+document.getElementById('volSlider').addEventListener('input', e => { settings.vol = parseFloat(e.target.value); updateMasterGain(); saveGame(); });
+
+// Запуск мира сразу на титульнике (оживает на первом кадре!)
+generateWorld();
+spawnVehicles();
+spawnPeds();
+resize();
+if (loadSave()) document.getElementById('continueBtn').style.display = 'inline-block';
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
