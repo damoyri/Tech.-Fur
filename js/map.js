@@ -258,6 +258,29 @@ export function generateWorld() {
     }
   }
 
+  /* ===== ЗАПОЛНЕНИЕ ПУСТЫХ УЧАСТКОВ (infill) ===== */
+  const INFILL_SKIP = 0.25;
+  for (let gy = 0; gy < 9; gy++) for (let gx = 0; gx < 9; gx++) {
+    const cx = CELL_CENTERS[gx], cy = CELL_CENTERS[gy], key = gx + ',' + gy;
+    if (reserved.has(key)) continue;
+    const dist_ = districtForCell(gx, gy);
+    // 3x3 sub-grid per cell
+    for (let sx = -1; sx <= 1; sx++) for (let sy = -1; sy <= 1; sy++) {
+      if (rng() < INFILL_SKIP) continue;
+      const lotX = cx + sx * 420, lotY = cy + sy * 420;
+      if (pointInBuilding(lotX, lotY) || isRoad(lotX, lotY, 40) || inWater(lotX, lotY)) continue;
+      // size varies by district
+      let w, h, height, color, roof, type, style, accent, neon, hp, sign;
+      if (dist_ === 'port') { w = 160; h = 120; height = 22; color = PORT_COLORS[Math.floor(rng()*PORT_COLORS.length)]; roof = '#1a3448'; type = 'warehouse'; style = 'warehouse'; accent = '#19e6ff'; neon = '#ff8a3d'; hp = 220; sign = pick(['СКЛАД','КОНТЕЙНЕРЫ']); }
+      else if (dist_ === 'center') { w = 140; h = 110; height = 28; color = TOWER_COLORS[Math.floor(rng()*TOWER_COLORS.length)]; roof = '#241a48'; type = rng()>.5?'tower':'glass'; style = rng()>.5?'tower':'glass'; accent = '#ff2e88'; neon = '#19e6ff'; hp = 300; sign = pick(['ОФИС','КАФЕ','БАНКОМАТ']); }
+      else if (dist_ === 'industrial') { w = 180; h = 150; height = 24; color = IND_COLORS[Math.floor(rng()*IND_COLORS.length)]; roof = '#3f3238'; type = rng()>.5?'factory':'warehouse'; style = rng()>.5?'factory':'warehouse'; accent = '#ff8a3d'; neon = '#ffd166'; hp = 260; sign = pick(['ЦЕХ','СКЛАД','ГАРАЖ']); }
+      else if (dist_ === 'military') { w = 130; h = 100; height = 20; color = MIL_COLORS[Math.floor(rng()*MIL_COLORS.length)]; roof = '#33412d'; type = 'barracks'; style = 'barracks'; accent = '#ff4863'; neon = '#ffd83d'; hp = 200; sign = 'СТРОЕНИЕ'; }
+      else if (dist_ === 'sleep') { w = 120; h = 90; height = 18; color = PANEL_COLORS[Math.floor(rng()*PANEL_COLORS.length)]; roof = '#3b4270'; type = 'panel'; style = 'panel'; accent = '#ff2e88'; neon = '#19e6ff'; hp = 160; sign = pick(['ДОМ','ГАРАЖ','МАГАЗИН']); }
+      else { w = 130; h = 100; height = 20; color = DACHA_COLORS[Math.floor(rng()*DACHA_COLORS.length)]; roof = pick(['#7a3a3a','#3a5a7a']); type = 'dacha'; style = 'dacha'; accent = '#ffd166'; neon = '#43e08a'; hp = 180; sign = pick(['ДАЧА','ДОМИК']); }
+      addBuilding({ x: lotX, y: lotY, w, h, height, color, roof, type, style, district: dist_, accent, neon, hp, destructible: true, sign });
+    }
+  }
+
   /* ===== ФОНАРИ ===== */
   const lampColors = { sleep: '#ffd166', center: '#ff2e88', industrial: '#ff8a3d', military: '#ffe0ad', outskirts: '#ffd166', port: '#19e6ff' };
   let li = 0;
@@ -336,7 +359,7 @@ export function generateWorld() {
   for (const [x, y, h, c] of [[7280, 17040, 170, '#ffd166'], [10720, 17030, 180, '#19e6ff'], [11320, 15650, 150, '#ff8a3d'], [12320, 15150, 150, '#ffd166']]) extras.push({ type: 'crane', x, y, h, color: c, rot: (x % 3) * .5 });
   for (const [x, y, r] of [[12900, 12350, .3], [13250, 13000, 2.1], [13000, 5000, 1.1], [15500, 5200, 2.3]]) extras.push({ type: 'pipe', x, y, rot: r, h: 22, color: '#a89ab8' });
 
-  /* ===== ПИКАПЫ (42 шт.) ===== */
+  /* ===== ПИКАПЫ (140 шт.) ===== */
   let pcount = 0;
   const addPickup = (x, y, kind, value) => { pickups.push({ id: pcount++, x, y, kind, value, active: true, t: rng() * 6 }); };
   for (const loc of Object.values(locations)) {
@@ -346,7 +369,7 @@ export function generateWorld() {
     addPickup(x, y, pcount % 5 === 0 ? 'gold' : pcount % 3 === 0 ? 'ammo' : 'cash', pcount % 5 === 0 ? 150 : pcount % 3 === 0 ? 24 : 80 + (pcount % 4) * 25);
   }
   let ptries = 0;
-  while (pickups.length < 42 && ptries++ < 800) {
+  while (pickups.length < 140 && ptries++ < 3000) {
     const gx = Math.floor(rng() * 9), gy = Math.floor(rng() * 9);
     if (districtForCell(gx, gy) === 'outskirts' && rng() < .5) continue;
     const x = CELL_CENTERS[gx] + R(-620, 620), y = CELL_CENTERS[gy] + R(-620, 620);

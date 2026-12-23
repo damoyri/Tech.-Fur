@@ -470,7 +470,7 @@ export function damagePlayer(dmg, kind = 0, source = '') {
   let d = Math.max(0, dmg * (settings.diff === 'easy' ? 0.62 : settings.diff === 'hard' ? 1.35 : 1));
   if (d <= 0) return;
   if (player.armor > 0) { const abs = Math.min(player.armor, d * 0.62); if (!flags.infArmor) player.armor -= abs; d -= abs; }
-  player.hp -= d; player.lastDamage = game.time; timers.flashT = 0.22; timers.lastDamageT = game.time;
+  player.hp -= d; player.lastDamage = game.time; timers.flashT = 0.22; timers.lastDamageT = game.time; timers.hitStop = 0.06;
   camera.shake = Math.max(camera.shake, Math.min(16, 4 + dmg * 0.12));
   burst(player.x, player.y, 4, '#ff4863', 130, 0.35, 4);
   if (Math.random() < 0.35) bubble(player.x, player.y, pick(['Ай, больно!', 'Ты чё, дядя?', 'Окак…', 'Маслину поймал!']), 'red', 1.4, 40);
@@ -763,7 +763,7 @@ export function updateProjectiles(dt) {
       let best = null, bd = 560;
       for (const c of footCops) { if (c.dead || !isHostileToPlayer(c)) continue; const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = c; } }
       for (const v of vehicles) { if (v.dead || v.removed || v === player.vehicle) continue; if (!v.police && v.ai !== 'cop' && !v.convoy && !v.isBoss && v.ai !== 'traffic') continue; const d = Math.hypot(v.x - p.x, v.y - p.y); if (d < bd) { bd = d; best = v; } }
-      if (best) { const a = Math.atan2(best.y - p.y, best.x - p.x), sp = Math.max(520, Math.hypot(p.vx, p.vy)); const ca = Math.atan2(p.vy, p.vx); let da = a - ca; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; const na = ca + clamp(da, -4 * dt, 4 * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; }
+      if (best) { const a = Math.atan2(best.y - p.y, best.x - p.x), sp = Math.max(520, Math.hypot(p.vx, p.vy)); const ca = Math.atan2(p.vy, p.vx); let da = a - ca; if (!Number.isFinite(da)) da = 0; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; const na = ca + clamp(da, -4 * dt, 4 * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; }
     }
     p.x += p.vx * dt; p.y += p.vy * dt; p.vz -= 520 * dt; p.z += p.vz * dt; p.angle = Math.atan2(p.vy, p.vx);
     if (p.kind === 'grenade' || p.kind === 'molotov' || p.kind === 'golda') {
@@ -1177,6 +1177,17 @@ export function updateFootCops(dt) {
     }
   }
 }
+export function pruneVehicles() {
+  const px = player.x, py = player.y;
+  for (let i = vehicles.length - 1; i >= 0; i--) {
+    const v = vehicles[i];
+    if (v.dead || v.removed) continue;
+    if (v === player.vehicle) continue;
+    if (v.ai === 'parked' && v.baseSpeed === 0) continue; // player-parked vehicles
+    const d = Math.hypot(v.x - px, v.y - py);
+    if (d > 4200) { vehicles.splice(i, 1); }
+  }
+}
 export function spawnBaseGuards() {
   const spots = [[13820, 8720], [14960, 8720], [13820, 9300], [14980, 9320], [14400, 9790], [13400, 8450], [13400, 9550], [14400, 8250]];
   spots.forEach((s, i) => { const c = spawnFootCop(s[0], s[1], { type: 'soldier', faction: 'army', gun: i % 3 === 0 ? 'pump' : i % 4 === 0 ? 'm4' : 'ak47', aggro: false }); c.postX = s[0]; c.postY = s[1]; });
@@ -1460,7 +1471,7 @@ export function updateWorld(dt) {
   updateProjectiles(dt);
   updateFires(dt);
   updateParticles(dt);
-  skyLanterns(dt);
+  pruneVehicles();
 }
-function skyLanterns(dt) { timers.autosaveT = (timers.autosaveT || 0) + dt; }
+function skyLanterns(dt) { /* sky lanterns removed */ }
 export function expandRoute(pts) { return pts; }
