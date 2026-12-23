@@ -1,0 +1,426 @@
+/* js/render3d.js — яркий Three.js VICE-режим: город 18000×18000, риги, машины, эффекты */
+import {
+  S3, WORLD_W, WORLD_H, ROAD_COORDS, ROAD_W, COLORS, VEHICLE_TYPES, OUTFITS, WEAPONS, EGGS, MAX_PEDS,
+  clamp, lerp, rnd, dist, settings, flags, game, timers, input, camera, photoCam, weather, heli, session, turfs, beat, eggsFound,
+  getActiveWeapon, weaponById, player, vehicles, peds, footCops, army, bullets, projectiles, particles, fires, shockwaves, pickups
+} from './state.js';
+import {
+  buildings, locations, lamps, trees, boards, checkpoints, extras, WATER,
+  districtById, districtForCell, groundColorOf, getNightFactor, getTimePhase
+} from './map.js';
+
+const S = S3;
+const FOOT_CAP = 48;
+let THREE = null, gl = null, scene = null, cam = null, composer = null, bloomPass = null, gradePass = null;
+let inited = false, loading = null, active = false;
+let skyColor = null;
+let cityGroup = null, playerRig = null, rig = null, heliGroup = null, waterMesh = null;
+let sunLight = null, hemiLight = null, ambLight = null, neonPoints = [];
+let pedInst = null, pedHeadInst = null, footInst = null, footHeadInst = null, armyInst = null;
+let bulletLines = null, bulletPos = null, partPoints = null, partPos = null, partCol = null;
+let fireMeshes = [], projMeshes = [], pickupMeshes = [], eggMeshes = [], laserLine = null;
+let cityRefs = [];
+const vehGroups = new Map();
+const matCache = new Map();
+const geoCache = new Map();
+const texCache = new Map();
+const dummy = { pos: null, quat: null, scl: null };
+let animT = 0;
+
+function lam(hex) {
+  const k = 'L' + hex;
+  let m = matCache.get(k);
+  if (!m) { m = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex || '#888888') }); matCache.set(k, m); }
+  return m;
+}
+function bas(hex, opt) {
+  const k = 'B' + hex + JSON.stringify(opt || {});
+  let m = matCache.get(k);
+  if (!m) { m = new THREE.MeshBasicMaterial(Object.assign({ color: new THREE.Color(hex || '#ffffff') }, opt || {})); matCache.set(k, m); }
+  return m;
+}
+function box(w, h, d) {
+  const k = `box:${w.toFixed(2)}:${h.toFixed(2)}:${d.toFixed(2)}`;
+  let g = geoCache.get(k); if (!g) { g = new THREE.BoxGeometry(w, h, d); geoCache.set(k, g); } return g;
+}
+function mesh(geo, mat, x = 0, y = 0, z = 0, shadow = false) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } return m;
+}
+function disposeGroup(g) {
+  if (!g) return;
+  g.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) { /* shared geos kept in geoCache */ } });
+  if (g.parent) g.parent.remove(g);
+}
+
+/* ============================================================
+   ЗАГРУЗКА THREE.JS
+   ============================================================ */
+async function loadThree(onStep) {
+  if (THREE) return true;
+  const step = (p, txt) => { try { onStep && onStep(p, txt); } catch (e) { /* ignore */ } };
+  step(0.15, 'Загрузка Three.js…');
+  THREE = await import('three');
+  dummy.pos = new THREE.Vector3(); dummy.quat = new THREE.Quaternion(); dummy.scl = new THREE.Vector3(1, 1, 1);
+  return true;
+}
+async function loadAddons(onStep) {
+  const step = (p, txt) => { try { onStep && onStep(p, txt); } catch (e) { /* ignore */ } };
+  try {
+    step(0.55, 'Пост-обработка: Bloom + грейдинг…');
+    const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { ShaderPass }, { OutputPass }] = await Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'),
+      import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/UnrealBloomPass.js'),
+      import('three/addons/postprocessing/ShaderPass.js'),
+      import('three/addons/postprocessing/OutputPass.js')
+    ]);
+    const GradeShader = {
+      uniforms: { tDiffuse: { value: null }, uSat: { value: 1.1 }, uCon: { value: 1.05 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uScan: { value: 0 }, uVig: { value: 0.22 }, uTime: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: [
+        'uniform sampler2D tDiffuse; uniform float uSat, uCon, uScan, uVig, uTime; uniform vec3 uTint; varying vec2 vUv;',
+        'void main(){',
+        '  vec2 uv = vUv;',
+        '  if (uScan > 0.0) uv.x += sin(uv.y * 140.0 + uTime * 7.0) * 0.0014 * uScan;',
+        '  vec4 c = texture2D(tDiffuse, uv);',
+        '  vec3 col = c.rgb;',
+        '  float l = dot(col, vec3(0.299, 0.587, 0.114));',
+        '  col = mix(vec3(l), col, uSat);',
+        '  col = (col - 0.5) * uCon + 0.5;',
+        '  col *= uTint;',
+        '  if (uScan > 0.0) col *= 1.0 - uScan * 0.4 * step(0.5, fract(gl_FragCoord.y * 0.5));',
+        '  vec2 d = uv - 0.5; col *= 1.0 - dot(d, d) * uVig;',
+        '  gl_FragColor = vec4(clamp(col, 0.0, 4.0), c.a);',
+        '}'
+      ].join('\n')
+    };
+    const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight);
+    composer = new EffectComposer(gl);
+    composer.setPixelRatio(gl.getPixelRatio());
+    composer.setSize(w, h);
+    composer.addPass(new RenderPass(scene, cam));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.38, 0.5, 0.82);
+    composer.addPass(bloomPass);
+    gradePass = new ShaderPass(GradeShader);
+    composer.addPass(gradePass);
+    composer.addPass(new OutputPass());
+    step(0.85, 'Сборка города…');
+    return true;
+  } catch (e) {
+    console.warn('[3D] пост-обработка недоступна, прямой рендер:', e && e.message);
+    composer = null; bloomPass = null; gradePass = null;
+    return false;
+  }
+}
+
+/* ============================================================
+   СВЕТ И НЕБО
+   ============================================================ */
+function setupLights() {
+  hemiLight = new THREE.HemisphereLight(0xd6ecff, 0x7a6a9a, 0.95);
+  scene.add(hemiLight);
+  ambLight = new THREE.AmbientLight(0xffffff, 0.28);
+  scene.add(ambLight);
+  sunLight = new THREE.DirectionalLight(0xfff2d8, 1.45);
+  sunLight.position.set(60, 90, 40);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(settings.quality === 'low' ? 1024 : 2048, settings.quality === 'low' ? 1024 : 2048);
+  const sc = sunLight.shadow.camera;
+  sc.left = -55; sc.right = 55; sc.top = 55; sc.bottom = -55; sc.near = 1; sc.far = 240;
+  sunLight.shadow.bias = -0.0006;
+  sunLight.shadow.normalBias = 0.03;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+}
+function updateSky() {
+  if (!THREE) return;
+  const phase = getTimePhase();
+  const cols = {
+    dawn: { sky: 0xffc7a6, hemiSky: 0xffe2cc, hemiGnd: 0x8a6f9a, sun: 0xffd2a8, hi: 0.9, di: 1.15, amb: 0.3, fog: 0xffc9b0 },
+    day: { sky: 0x9ed9ff, hemiSky: 0xd9efff, hemiGnd: 0x8a8f9a, sun: 0xfff4dc, hi: 1.0, di: 1.5, amb: 0.32, fog: 0xbfe4ff },
+    sunset: { sky: 0xff9a6b, hemiSky: 0xffd0b0, hemiGnd: 0x8a5f7a, sun: 0xffb066, hi: 0.88, di: 1.3, amb: 0.3, fog: 0xffab7e },
+    night: { sky: 0x24316e, hemiSky: 0xa8bcff, hemiGnd: 0x5a5480, sun: 0xbfd0ff, hi: 0.72, di: 0.62, amb: 0.36, fog: 0x2a3568 }
+  };
+  const c = cols[phase] || cols.day;
+  skyColor = new THREE.Color(c.sky);
+  scene.background = skyColor;
+  scene.fog = new THREE.Fog(c.fog, 190, 640);
+  hemiLight.color.setHex(c.hemiSky); hemiLight.groundColor.setHex(c.hemiGnd); hemiLight.intensity = c.hi;
+  sunLight.color.setHex(c.sun); sunLight.intensity = c.di;
+  ambLight.intensity = c.amb;
+  gl.toneMappingExposure = phase === 'night' ? 1.2 : 1.12;
+}
+
+/* ============================================================
+   ГОРОД
+   ============================================================ */
+function signTexture(text, color) {
+  const key = text + '|' + color;
+  let t = texCache.get(key);
+  if (t) return t;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
+  const c = cv.getContext('2d');
+  c.fillStyle = 'rgba(16,8,36,0.88)'; c.fillRect(0, 0, 512, 96);
+  c.strokeStyle = color || '#ffd83d'; c.lineWidth = 6; c.strokeRect(4, 4, 504, 88);
+  c.font = '700 46px Righteous, Rajdhani, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.shadowColor = color || '#ffd83d'; c.shadowBlur = 18; c.fillStyle = color || '#ffd83d';
+  let str = String(text).toUpperCase();
+  while (c.measureText(str).width > 470 && str.length > 3) str = str.slice(0, -2);
+  c.fillText(str, 256, 51);
+  t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.userData && (t.userData.shared = true);
+  texCache.set(key, t);
+  return t;
+}
+
+function rebuildCityInternal() {
+  if (cityGroup) { scene.remove(cityGroup); }
+  cityGroup = new THREE.Group(); scene.add(cityGroup);
+  cityRefs = []; neonPoints = []; pickupMeshes = []; eggMeshes = [];
+  // земля по районам (9×9)
+  for (let gx = 0; gx < 9; gx++) for (let gy = 0; gy < 9; gy++) {
+    const cx = 1800 + gx * 1800, cy = 1800 + gy * 1800;
+    const d = districtById(districtForCell(gx, gy));
+    const col = groundColorOf(d) || '#3a3f55';
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), lam(col));
+    m.rotation.x = -Math.PI / 2; m.position.set(cx * S, 0, cy * S); m.receiveShadow = true;
+    cityGroup.add(m);
+  }
+  // вода и набережная
+  const wW = (WATER.x1 - WATER.x0) * S, wD = (WORLD_H - WATER.y0) * S;
+  waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(wW, wD), new THREE.MeshLambertMaterial({ color: 0x1c8fc4, emissive: 0x0a3a5c, emissiveIntensity: 0.5 }));
+  waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.set((WATER.x0 + WATER.x1) / 2 * S, 0.06, (WATER.y0 + WORLD_H) / 2 * S);
+  cityGroup.add(waterMesh);
+  const emb = mesh(new THREE.BoxGeometry(wW + 4, 0.4, 2.4), lam('#e8dcc0'), (WATER.x0 + WATER.x1) / 2 * S, 0.2, WATER.y0 * S, true); cityGroup.add(emb);
+  // дороги
+  const roadMat = lam('#3b3558'), curbMat = lam('#5c5588'), lineMat = lam('#ffd166');
+  const L = WORLD_W * S;
+  for (const rc of ROAD_COORDS) {
+    cityGroup.add(mesh(new THREE.BoxGeometry(L, 0.12, ROAD_W * S + 1.6), curbMat, L / 2, 0.03, rc * S, false));
+    cityGroup.add(mesh(new THREE.BoxGeometry(L, 0.16, ROAD_W * S), roadMat, L / 2, 0.05, rc * S, false));
+    cityGroup.add(mesh(new THREE.BoxGeometry(ROAD_W * S + 1.6, 0.12, L), curbMat, rc * S, 0.03, L / 2, false));
+    cityGroup.add(mesh(new THREE.BoxGeometry(ROAD_W * S, 0.16, L), roadMat, rc * S, 0.05, L / 2, false));
+  }
+  // разметка (прерывистая, дешёвая)
+  const dashGeo = new THREE.BoxGeometry(2.2, 0.03, 0.45);
+  const dashes = new THREE.InstancedMesh(dashGeo, lineMat, ROAD_COORDS.length * 2 * 90);
+  let di = 0;
+  for (const rc of ROAD_COORDS) for (let k = 0; k < 9; k++) for (let j = 0; j < 10; j++) {
+    const pos = (k * 1800 + 180 + j * 150 + 300) * S;
+    if (pos > L - 2) continue;
+    if (di >= dashes.count) break;
+    dummy.pos.set(pos, 0.16, rc * S); dummy.quat.setFromEuler(new THREE.Euler(0, 0, 0)); dummy.scl.set(1, 1, 1); dummy.pos && dashes.setMatrixAt(di++, makeMat(pos, 0.16, rc * S, 0, 1));
+    if (di >= dashes.count) break;
+    dashes.setMatrixAt(di++, makeMat(rc * S, 0.16, pos, Math.PI / 2, 1));
+  }
+  dashes.count = di; dashes.instanceMatrix.needsUpdate = true; cityGroup.add(dashes);
+
+  // здания
+  for (const b of buildings) {
+    const hgt = Math.max(2.2, (b.height || 40) * S * 1.35);
+    const w = b.w * S, d = b.h * S;
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(b.color || '#7d86bd') });
+    const body = mesh(new THREE.BoxGeometry(w, hgt, d), bodyMat, 0, hgt / 2, 0, true);
+    g.add(body);
+    const roof = mesh(new THREE.BoxGeometry(w * 0.86, 0.35, d * 0.86), lam(b.roof || '#2d2a52'), 0, hgt + 0.17, 0, false);
+    g.add(roof);
+    // акценты-окна: светящиеся полосы ночью
+    if (b.type === 'landmark' || hgt > 4) {
+      const stripMat = bas(b.type === 'landmark' ? (b.neon || b.accent || '#ff2e88') : (getNightFactor() > 0.3 ? '#ffd88a' : '#8fb8ff'), { toneMapped: false });
+      const strip = mesh(new THREE.BoxGeometry(w * 0.9, 0.16, 0.08), stripMat, 0, hgt * 0.72, d / 2 + 0.05);
+      strip.material.transparent = true; strip.material.opacity = b.type === 'landmark' ? 0.95 : 0.55;
+      g.add(strip);
+    }
+    if (b.type === 'landmark' && b.sign) {
+      const tex = signTexture(b.sign, b.neon || '#ffd83d');
+      const sp = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w * 0.85, 13), 2.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+      sp.position.set(0, hgt * 0.72, d / 2 + 0.6);
+      g.add(sp);
+      const pl = new THREE.PointLight(new THREE.Color(b.neon || '#ffd83d'), 26, 42, 1.6);
+      pl.position.set(b.x * S, hgt * 0.7 + 1, b.y * S + d / 2 + 2);
+      cityGroup.add(pl); neonPoints.push(pl);
+    }
+    g.position.set(b.x * S, 0, b.y * S);
+    g.userData.b = b; g.visible = !b.destroyed;
+    cityGroup.add(g); cityRefs.push(g);
+  }
+  // деревья (instanced)
+  const pines = trees.filter(t => t.type === 'pine'), rounds = trees.filter(t => t.type !== 'pine');
+  if (pines.length) {
+    const im = new THREE.InstancedMesh(new THREE.ConeGeometry(1.15, 3.0, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), pines.length);
+    im.castShadow = true;
+    pines.forEach((t, i) => { const s = (t.s || 1) * 1.0; const mm = new THREE.Matrix4().compose(new THREE.Vector3(t.x * S, 1.6 * s, t.y * S), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); im.setMatrixAt(i, mm); im.setColorAt(i, new THREE.Color(i % 3 === 0 ? 0x2f8a5a : 0x24704a)); });
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; cityGroup.add(im);
+  }
+  if (rounds.length) {
+    const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.25, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), rounds.length);
+    im.castShadow = true;
+    rounds.forEach((t, i) => { const s = (t.s || 1) * 1.0; const mm = new THREE.Matrix4().compose(new THREE.Vector3(t.x * S, 2.1 * s, t.y * S), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); im.setMatrixAt(i, mm); im.setColorAt(i, new THREE.Color(t.type === 'palm' ? 0x3fc47a : (i % 2 ? 0x43b678 : 0x2f9a62))); });
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; cityGroup.add(im);
+  }
+  // фонари
+  if (lamps.length) {
+    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 8, 6), bas('#ffe9a0', { toneMapped: false }), lamps.length);
+    lamps.forEach((l, i) => im.setMatrixAt(i, makeMat(l.x * S, 3.0, l.y * S, 0, l.down ? 0.001 : 1)));
+    im.instanceMatrix.needsUpdate = true; cityGroup.add(im);
+    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 3.0, 5), lam('#4a4560'), lamps.length);
+    lamps.forEach((l, i) => pole.setMatrixAt(i, makeMat(l.x * S, 1.5, l.y * S, 0, 1)));
+    pole.instanceMatrix.needsUpdate = true; cityGroup.add(pole);
+  }
+  // билборды
+  for (const bd of boards) {
+    const tex = signTexture(bd.text, bd.color || '#ff2e88');
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(4, (bd.w || 140) * S), Math.max(2, (bd.h || 70) * S)), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+    p.position.set(bd.x * S, 4.2, bd.y * S); p.rotation.y = -(bd.rot || 0) + Math.PI;
+    cityGroup.add(p);
+    const leg = mesh(new THREE.CylinderGeometry(0.1, 0.12, 4.2, 5), lam('#3a3550'), bd.x * S, 2.1, bd.y * S);
+    cityGroup.add(leg);
+  }
+  // КПП
+  for (const cp of checkpoints) {
+    const g = new THREE.Group();
+    g.add(mesh(new THREE.BoxGeometry(2.0, 2.4, 2.0), lam('#5a6b48'), 0, 1.2, 0, true));
+    g.add(mesh(new THREE.BoxGeometry(2.2, 0.35, 2.2), lam('#ffd83d'), 0, 2.55, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.16, 3.4, 0.16), lam('#d8d4e8'), 0, 1.7, 2.4));
+    g.add(mesh(new THREE.BoxGeometry(2.0, 0.6, 0.1), bas('#ff4863', { toneMapped: false }), 0, 3.3, 2.4));
+    g.position.set(cp.x * S, 0, cp.y * S); cityGroup.add(g);
+  }
+  // экстракты
+  for (const ex of extras) {
+    const ty = ex.type, g = new THREE.Group();
+    const col = ex.color || '#9a94b0';
+    if (ty === 'chimney') { g.add(mesh(new THREE.CylinderGeometry(1.1, 1.5, 9, 8), lam(col), 0, 4.5, 0, true)); g.add(mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.5, 8), lam('#ff4863'), 0, 8.8, 0)); }
+    else if (ty === 'crane') { g.add(mesh(new THREE.BoxGeometry(0.6, 10, 0.6), lam(col), 0, 5, 0, true)); g.add(mesh(new THREE.BoxGeometry(8, 0.45, 0.5), lam(col), 3.2, 9.8, 0, true)); g.add(mesh(new THREE.BoxGeometry(1.4, 1.0, 1.2), bas('#19e6ff', { toneMapped: false }), 0.4, 9.0, 0)); }
+    else if (ty === 'watchtower') { g.add(mesh(new THREE.BoxGeometry(2.2, 4.2, 2.2), lam(col), 0, 2.1, 0, true)); g.add(mesh(new THREE.BoxGeometry(3.0, 0.4, 3.0), lam('#3a4a2e'), 0, 4.35, 0, true)); g.add(mesh(new THREE.BoxGeometry(2.6, 0.5, 2.6), bas('#ffd166', { toneMapped: false, transparent: true, opacity: 0.8 }), 0, 4.75, 0)); }
+    else if (ty === 'barrier') { g.add(mesh(new THREE.BoxGeometry(3.2, 0.5, 0.4), lam(col || '#e0a53a'), 0, 0.7, 0, true)); g.add(mesh(new THREE.BoxGeometry(0.2, 0.7, 0.2), lam('#2a2540'), -1.2, 0.35, 0)); g.add(mesh(new THREE.BoxGeometry(0.2, 0.7, 0.2), lam('#2a2540'), 1.2, 0.35, 0)); }
+    else if (ty === 'tankStatic' || ty === 'btrStatic') { g.add(mesh(new THREE.BoxGeometry(2.4, 1.1, 4.4), lam(col || '#6d8158'), 0, 0.9, 0, true)); g.add(mesh(new THREE.BoxGeometry(1.5, 0.7, 1.8), lam('#5a6c48'), 0, 1.75, -0.2, true)); g.add(mesh(new THREE.CylinderGeometry(0.13, 0.13, 3.6, 6), lam('#3e4a32'), 0, 1.85, 2.2)); g.rotation.y = Math.PI / 2 - (ex.rot || 0); }
+    else if (ty === 'pipe') { const m = mesh(new THREE.CylinderGeometry(0.42, 0.42, 6.5, 8), lam(col), 0, 0.5, 0, true); m.rotation.z = Math.PI / 2; g.add(m); g.rotation.y = -(ex.rot || 0); }
+    else { g.add(mesh(box(1.6, 1.6, 1.6), lam(col), 0, 0.8, 0, true)); }
+    g.position.set(ex.x * S, 0, ex.y * S); cityGroup.add(g);
+  }
+  // маркеры пасхалок
+  const eggGeo = new THREE.TorusGeometry(0.32, 0.09, 6, 14);
+  for (const eg of EGGS) {
+    const m = new THREE.Mesh(eggGeo, bas('#ff5fb0', { toneMapped: false, transparent: true, opacity: 0.9 }));
+    m.position.set(eg.x * S, 1.2, eg.y * S); m.rotation.x = Math.PI / 2;
+    const core = mesh(new THREE.SphereGeometry(0.16, 8, 6), bas('#fff0fa', { toneMapped: false }), 0, 0, 0); m.add(core);
+    cityGroup.add(m); eggMeshes.push({ eg, m });
+  }
+  // пикапы
+  for (const p of pickups) {
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), bas('#ffd166', { toneMapped: false }));
+    m.position.set(p.x * S, 0.8, p.y * S); cityGroup.add(m); pickupMeshes.push({ p, m });
+  }
+}
+function makeMat(x, y, z, ry, s) {
+  dummy.pos.set(x, y, z); dummy.scl.set(s, s, s);
+  if (ry) dummy.quat.setFromEuler(new THREE.Euler(0, ry, 0)); else dummy.quat.set(0, 0, 0, 1);
+  return new THREE.Matrix4().compose(dummy.pos, dummy.quat, dummy.scl);
+}
+
+/* ============================================================
+   РИГ ИГРОКА (процедурный, по аутфиту)
+   ============================================================ */
+function buildPlayerRig() {
+  if (!THREE) return;
+  if (playerRig) { scene.remove(playerRig); playerRig = null; }
+  const o = OUTFITS.find(x => x.id === player.outfit) || OUTFITS[0];
+  const g = new THREE.Group();
+  const shirt = o.shirt, pants = o.pants, skin = o.skin, hair = o.hair;
+  const fat = o.puffer ? 1.22 : o.armorVest || o.army ? 1.1 : 1.0;
+  // ноги
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  const legGeo = new THREE.BoxGeometry(0.3, 0.95, 0.34);
+  legL.add(mesh(legGeo, lam(pants), 0, -0.47, 0, true)); legR.add(mesh(legGeo, lam(pants), 0, -0.47, 0, true));
+  legL.add(mesh(box(0.32, 0.16, 0.46), lam('#1a1526'), 0, -0.93, 0.08)); legR.add(mesh(box(0.32, 0.16, 0.46), lam('#1a1526'), 0, -0.93, 0.08));
+  legL.position.set(-0.2 * fat, 1.0, 0); legR.position.set(0.2 * fat, 1.0, 0);
+  g.add(legL); g.add(legR);
+  // торс
+  const torso = mesh(new THREE.BoxGeometry(0.78 * fat, 1.0, 0.46 * fat), lam(shirt), 0, 1.5, 0, true);
+  g.add(torso);
+  if (o.puffer) {
+    const fur = mesh(box(0.86, 0.2, 0.56), lam('#e0d6c6'), 0, 2.02, 0); g.add(fur);
+    for (let k = 0; k < 3; k++) g.add(mesh(box(0.8 * fat, 0.05, 0.5 * fat), lam('#2a1444'), 0, 1.25 + k * 0.26, 0));
+  }
+  if (o.armorVest || o.army) g.add(mesh(new THREE.BoxGeometry(0.84 * fat, 0.68, 0.54 * fat), lam(o.army ? '#55663f' : '#2c3a5c'), 0, 1.55, 0.01, true));
+  if (o.whiteShirt) g.add(mesh(box(0.28, 0.5, 0.05), lam('#f6f2ff'), 0, 1.72, 0.25 * fat));
+  if (o.tie || o.bowtie) g.add(mesh(box(0.1, 0.42, 0.05), lam(o.bowtie ? '#ff2e88' : '#140b2b'), 0, 1.66, 0.26 * fat));
+  if (o.goldTrim || o.goldSuit) g.add(mesh(box(0.8 * fat, 0.08, 0.5 * fat), lam('#ffd83d'), 0, 1.12, 0));
+  if (o.chains) { const ch = mesh(new THREE.TorusGeometry(0.2, 0.035, 6, 14), lam('#ffd83d'), 0, 1.86, 0.27 * fat); ch.rotation.x = 0.25; g.add(ch); }
+  if (o.neonStripes) { g.add(mesh(box(0.06, 0.96, 0.03), bas('#19e6ff', { toneMapped: false }), -0.22, 1.5, 0.26)); g.add(mesh(box(0.06, 0.96, 0.03), bas('#ff2e88', { toneMapped: false }), 0.22, 1.5, 0.26)); }
+  if (o.hawaii) for (let i = 0; i < 6; i++) g.add(mesh(box(0.12, 0.12, 0.04), lam(i % 2 ? '#ffe066' : '#ff2e88'), -0.26 + (i % 3) * 0.26, 1.3 + Math.floor(i / 3) * 0.36, 0.245 * fat));
+  // руки
+  const armL = new THREE.Group(), armR = new THREE.Group();
+  const armGeo = new THREE.BoxGeometry(0.24, 0.85, 0.28);
+  armL.add(mesh(armGeo, lam(shirt), 0, -0.4, 0, true)); armR.add(mesh(armGeo, lam(shirt), 0, -0.4, 0, true));
+  armL.add(mesh(box(0.22, 0.18, 0.24), lam(skin), 0, -0.86, 0)); armR.add(mesh(box(0.22, 0.18, 0.24), lam(skin), 0, -0.86, 0));
+  armL.position.set(-0.52 * fat, 1.94, 0); armR.position.set(0.52 * fat, 1.94, 0);
+  g.add(armL); g.add(armR);
+  if (o.goldShoulders) { g.add(mesh(box(0.34, 0.12, 0.4), lam('#ffd83d'), -0.52 * fat, 2.02, 0)); g.add(mesh(box(0.34, 0.12, 0.4), lam('#ffd83d'), 0.52 * fat, 2.02, 0)); }
+  // голова
+  const head = new THREE.Group(); head.position.set(0, 2.36, 0);
+  head.add(mesh(new THREE.SphereGeometry(0.29, 12, 10), lam(skin), 0, 0, 0, true));
+  // волосы
+  head.add(mesh(new THREE.SphereGeometry(0.305, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), lam(hair), 0, 0.03, -0.02));
+  if (o.fedora) { head.add(mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.07, 12), lam('#1a1424'), 0, 0.22, 0)); head.add(mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.28, 12), lam('#2a2038'), 0, 0.36, 0)); }
+  if (o.copCap || o.cap) { head.add(mesh(box(0.56, 0.16, 0.56), lam(o.copCap ? '#25407a' : shirt), 0, 0.24, 0)); head.add(mesh(box(0.5, 0.05, 0.24), lam(o.copCap ? '#16284a' : shadeHex(shirt, 0.7)), 0, 0.2, 0.34)); head.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 8), lam('#ffd83d'), 0, 0.28, 0.28)); }
+  if (o.beret || o.army) { head.add(mesh(new THREE.SphereGeometry(0.33, 10, 6), lam('#5b6b45'), 0.03, 0.18, 0)); head.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 8), lam('#ffd83d'), 0, 0.24, 0.28)); }
+  if (o.crown) {
+    const crown = mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.22, 8, 1, true), lam('#ffd83d'), 0, 0.36, 0); g.add && head.add(crown);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; head.add(mesh(new THREE.ConeGeometry(0.07, 0.2, 4), lam('#ffd83d'), Math.cos(a) * 0.3, 0.54, Math.sin(a) * 0.3)); }
+  }
+  if (o.glasses || o.neonGlasses || o.visor) {
+    const gm = bas(o.neonGlasses ? '#ff2e88' : o.visor ? '#19e6ff' : '#141024', { toneMapped: false, transparent: true, opacity: o.visor ? 0.78 : 0.92 });
+    head.add(mesh(box(0.48, o.visor ? 0.16 : 0.1, 0.06), gm, 0, 0.03, 0.27));
+  }
+  if (o.army || o.patch42 || o.badge) head.add(mesh(box(0.2, 0.06, 0.04), lam('#ffd83d'), 0, -0.16, 0.27));
+  g.add(head);
+  // плащ
+  if (o.cape) {
+    const capeMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(o.capeColor || '#7a1f2e'), side: THREE.DoubleSide });
+    const cape = mesh(new THREE.PlaneGeometry(0.95, 1.35), capeMat, 0, 1.45, -0.32, true);
+    cape.rotation.x = 0.14; g.add(cape); g.userData.cape = cape;
+  }
+  // пушка в правой руке
+  const gun = new THREE.Group();
+  gun.add(mesh(box(0.12, 0.16, 0.75), lam('#2a2540'), 0, -0.92, 0.32));
+  gun.add(mesh(box(0.08, 0.26, 0.12), lam('#1a1628'), 0, -1.04, 0.02));
+  armR.add(gun);
+  let blade = null;
+  if (o.sigma) { /* золотая аура */ }
+  g.userData = Object.assign(g.userData || {}, { legL, legR, armL, armR, head, torso, gun, cape: g.userData.cape || null, blade, out: o.id });
+  g.scale.setScalar(1.05);
+  scene.add(g);
+  playerRig = g; rig = g.userData;
+}
+function shadeHex(hex, f) {
+  if (typeof hex !== 'string' || hex[0] !== '#' || hex.length < 7) return hex || '#555';
+  const n = parseInt(hex.slice(1, 7), 16); const r = Math.min(255, Math.round(((n >> 16) & 255) * f)), g = Math.min(255, Math.round(((n >> 8) & 255) * f)), b = Math.min(255, Math.round((n & 255) * f));
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+}
+function updatePlayerRig(dt, t) {
+  if (!playerRig || !rig) return;
+  if (player.vehicle) { playerRig.visible = false; return; }
+  playerRig.visible = true;
+  const alt = player.flying ? 0.4 + player.z * S * 1.2 : 0;
+  playerRig.position.set(player.x * S, alt, player.y * S);
+  playerRig.rotation.y = Math.PI / 2 - (player.aimAngle ?? player.angle);
+  const ph = player.walkPhase || 0, mv = player.moving ? 1 : 0.12;
+  const amp = (player.sprinting ? 0.85 : 0.6) * mv * (player.flying ? 0.15 : 1);
+  rig.legL.rotation.x = Math.sin(ph) * amp;
+  rig.legR.rotation.x = -Math.sin(ph) * amp;
+  rig.armL.rotation.x = -Math.sin(ph) * amp * 0.8;
+  let armR = Math.sin(ph) * amp * 0.4 - 0.35;
+  if (player.punchAnim > 0) armR = -1.6 * Math.min(1, player.punchAnim);
+  rig.armR.rotation.x = armR;
+  if (rig.cape) rig.cape.rotation.x = 0.14 + Math.sin(t * 3 + ph) * 0.08 + (player.flying ? 0.5 : 0) + Math.min(0.5, Math.hypot(player.vx || 0, player.vy || 0) * 0.002);
+  const w = getActiveWeapon();
+  const useGun = w && w.kind !== 'melee' && w.kind !== 'throw' && w.kind !== 'fists';
+  rig.gun.visible = !!useGun;
+  rig.armR.rotation.x = useGun ? -1.25 : armR;
+  if (player.recoil > 0.05 && useGun) rig.armR.rotation.x += player.recoil * 0.18;
+  if (player.emoteT > 0) { rig.armL.rotation.z = Math.sin(t * 9) * 0.6; rig.armR.rotation.z = -0.8; } else { rig.armL.rotation.z = 0; rig.armR.rotation.z = 0; }
+  if (player.spawnProtect > 0) playerRig.scale.setScalar(1.05 + Math.sin(t * 8) * 0.02); else playerRig.scale.setScalar(1.05);
+}
+
+// __R3D_PART2__

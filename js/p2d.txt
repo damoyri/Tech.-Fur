@@ -1,0 +1,198 @@
+/* ============================================================
+   ЛАЗЕРЫ, СПОСОБНОСТИ, ГОНКИ, BEAT DRIVE, ОБНОВЛЕНИЕ МИРА
+   ============================================================ */
+export function updateLaserBeamLogic(dt) {
+  if (!player.laserActive || player.vehicle) { player.laserHit = null; setLaserLoop(false); return; }
+  setLaserLoop(true);
+  player.laserCd = Math.max(0, (player.laserCd || 0) - dt);
+  const a = player.aimAngle ?? player.angle; const px = player.x, py = player.y;
+  let best = null, bd = 560, kind = '';
+  for (const c of footCops) { if (c.dead || !isHostileToPlayer(c)) continue; const d = dist(px, py, c.x, c.y); if (d > bd) continue; const da = Math.abs(angleDiff(a, Math.atan2(c.y - py, c.x - px))); if (da < 0.26) { bd = d; best = c; kind = 'foot'; } }
+  for (const v of vehicles) { if (v.dead || v.removed || v === player.vehicle) continue; if (!(v.ai === 'cop' || v.convoy || v.isBoss || v.type === 'limo')) continue; const d = dist(px, py, v.x, v.y); if (d > bd) continue; const da = Math.abs(angleDiff(a, Math.atan2(v.y - py, v.x - px))); if (da < 0.3) { bd = d; best = v; kind = 'veh'; } }
+  player.laserHit = best; if (!best) { if (Math.random() < dt * 3) player.laserHit = { x: px + Math.cos(a) * 520, y: py + Math.sin(a) * 520, laserWall: true }; return; }
+  if (player.laserCd <= 0) {
+    player.laserCd = 0.055;
+    const dmg = 26 * (flags.wavePower ? 1.6 : 1) * (flags.laserWide ? 1.3 : 1);
+    if (kind === 'foot') damageFootCop(best, dmg, 'player'); else { damageVehicle(best, dmg * 1.25, 'player'); if (best.ai === 'cop' || best.convoy) { /* ok */ } }
+    if (best.burning === undefined && kind === 'foot') { /* noop */ }
+    burst(best.x + rnd(-8, 8), best.y + rnd(-8, 8), 3, flags.laserBlue ? ['#3a8dff', '#19e6ff', '#fff7ff'] : ['#ff2e88', '#ff4863', '#ffd83d'], 150, 0.22, 5, { glow: true });
+    if (best.hp <= 0 && kind === 'veh') { explode(best.x, best.y, 90, 60, 'player'); }
+  }
+}
+export function updateLasers(dt) { updateLaserBeamLogic(dt); }
+export function toggleLaser() {
+  player.laserActive = !player.laserActive; player.laserCd = 0;
+  setLaserLoop(player.laserActive && !player.vehicle);
+  toast(player.laserActive ? (flags.laserBlue ? '🔵 СИНИЕ ЛАЗЕРЫ: ВКЛ' : '🔴 ЛАЗЕРЫ ИЗ ГЛАЗ: ВКЛ') : 'Лазеры выключены', player.laserActive ? COLORS.magenta : COLORS.amber);
+  if (player.laserActive) { bubble(player.x, player.y, 'ЛАЗЕРЫ! ОКАК!', 'red', 1.8, 42); playSfx('laser'); }
+  return player.laserActive;
+}
+export function toggleFly() {
+  if (player.dead) return false;
+  if (!player.flying) {
+    if (player.vehicle) { const v = player.vehicle; v.ai = 'parked'; v.baseSpeed = 0; v.speed = 0; player.vehicle = null; setEngine(false, 0, false); }
+    player.flying = true; player.z = Math.max(player.z, 36); player.vz = 0; player.jumpsLeft = 2;
+    toast('🕊 ПОЛЁТ: WASD — движение, Space — вверх, C — вниз, Shift — сверхзвук', COLORS.cyan); bubble(player.x, player.y, 'Я ЛЕЧУ-У-У!', 'cyan', 2, 60); playSfx('fly');
+  } else {
+    player.flying = false; player.boosting = false; player.z = 0; player.vz = 0;
+    toast('Полёт выключен', COLORS.amber); playSfx('land');
+  }
+  return player.flying;
+}
+export function toggleBulletTime() {
+  if (timers.btTimer > 0 && !flags.btFree) { timers.btTimer = 0; bus.emit('bt', false); toast('Bullet Time выключен', COLORS.amber); return false; }
+  if (timers.btCd > 0 && !flags.btFree) { toast(`⏱ Bullet Time перезаряжается: ${timers.btCd.toFixed(1)} с`, COLORS.amber); return false; }
+  timers.btTimer = flags.btLong ? 10 : 6; timers.btCd = flags.btFree ? 0 : 3; bus.emit('bt', true);
+  toast('⏱ BULLET TIME!', COLORS.magenta); bubble(player.x, player.y, 'ВРЕМЯ — ЭТО ВОРК…', 'magenta', 2, 52); playSfx('bt'); return true;
+}
+export function radialWave() {
+  if (timers.waveCd > 0 && !flags.waveFast) { toast(`🌊 Волна перезаряжается: ${timers.waveCd.toFixed(1)} с`, COLORS.amber); return false; }
+  timers.waveCd = flags.waveFast ? 0.35 : 4; player.waveAnim = 1;
+  const R = 320, dmg = (flags.wavePower ? 220 : 110);
+  addShock(player.x, player.y, R, COLORS.cyan, 0.55, 9); addShock(player.x, player.y, R * 0.66, COLORS.magenta, 0.4, 4);
+  camera.shake = Math.max(camera.shake, 12); playSfx('wave');
+  for (const c of footCops) { if (c.dead || !isHostileToPlayer(c)) continue; const d = dist(player.x, player.y, c.x, c.y); if (d < R) { const a = Math.atan2(c.y - player.y, c.x - player.x); c.x = clamp(c.x + Math.cos(a) * 70, 80, WORLD_W - 80); c.y = clamp(c.y + Math.sin(a) * 70, 80, WORLD_H - 80); c.stunT = Math.max(c.stunT, 1.1); damageFootCop(c, dmg * (1 - d / R * 0.5), 'player'); } }
+  for (const v of vehicles) { if (v.dead || v.removed || v === player.vehicle) continue; const d = dist(player.x, player.y, v.x, v.y); if (d < R + 30) { const a = Math.atan2(v.y - player.y, v.x - player.x); v.speed += 80; v.angle += Math.sin(a - v.angle) * 0.4; damageVehicle(v, dmg * 0.55 * (1 - d / (R + 30) * 0.5), 'player'); } }
+  for (const p of peds) { if (p.dead) continue; const d = dist(player.x, player.y, p.x, p.y); if (d < R * 0.7) { p.panic = 5; p.panicX = p.x + (p.x - player.x) * 1.5; p.panicY = p.y + (p.y - player.y) * 1.5; } }
+  for (const b of buildingsNearCell(player.x, player.y)) { if (b.destructible && !b.destroyed && Math.hypot(b.x - player.x, b.y - player.y) < R * 0.6) damageBuilding(b, 45); }
+  bus.emit('wave'); return true;
+}
+export function pajeroShout() {
+  bubble(player.x, player.y, flags.censor ? pick(PAJERO_LINES_C) : pick(PAJERO_LINES), 'gold', 2.4, 46); playSfx('horn');
+}
+export function honkHorn() {
+  if (player.vehicle) {
+    const v = player.vehicle; if (v.type === 'pajero' || v.convoy || v.type === 'uaz' || v.type === 'btr') pajeroShout();
+    else { playSfx('horn'); bubble(v.x, v.y, pick(['Бип-бип!', 'Дорогу — я спешу!', 'Сигналь, братуха!']), '', 1.6, 34); }
+    panicNearby(v.x, v.y, 180);
+  } else { playSfx('horn'); bubble(player.x, player.y, pick(['Эй, слышь!', 'Сюда-а-а!', '42!', 'Сигнал — это база!']), 'cyan', 1.6, 40); panicNearby(player.x, player.y, 140); }
+}
+export function doEmote() { player.emoteT = 2.3; player.emoteType = rint(0, 5); playSfx('emote'); bubble(player.x, player.y, pick(TIKTOK), 'cyan', 2.2, 46); }
+export function lootConvoy(v) {
+  if (!v || !v.convoy || v.looted || !v.disabled) return false;
+  v.looted = true; stats.convoyLooted++; addMoney(1500, true); giveWeapon('golda', false); player.mag.golda = (player.mag.golda || 0) + 5; addHeat(0.9);
+  burst(v.x, v.y, 36, ['#ffd83d', '#ffec8a', '#59e391'], 340, 1, 7, { glow: true }); playSfx('golda'); playSfx('pickup');
+  toast('🏆 КОНВОЙ ОГРАБЛЕН: +$1500 и ГОЛДА ×5!', COLORS.gold); bubble(v.x, v.y, pick(GOLDA_TAUNTS), 'gold', 2.4, 46);
+  bus.emit('convoyLooted', v); return true;
+}
+
+/* ============================================================
+   ГОНКИ NEON SPRINT
+   ============================================================ */
+export function startRace(trackId = 'bay') {
+  if (session.race) stopRace(true);
+  const tr = TRACKS.find(t => t.id === trackId) || TRACKS[0];
+  if (player.money < 500) { toast('Нужно $500 на ставку заезда!', COLORS.red); return false; }
+  player.money -= 500;
+  if (!player.vehicle) {
+    const p = { x: tr.pts[0][0] + 46, y: tr.pts[0][1] + 110 }; const v = makeVehicle('sport', p.x, p.y, { ai: 'parked', angle: Math.atan2(tr.pts[1][1] - tr.pts[0][1], tr.pts[1][0] - tr.pts[0][0]) }); v.ai = 'player'; player.vehicle = v; player.flying = false;
+  } else { const v = player.vehicle; v.x = tr.pts[0][0] + 40; v.y = tr.pts[0][1] + 70; v.speed = 0; v.angle = Math.atan2(tr.pts[1][1] - tr.pts[0][1], tr.pts[1][0] - tr.pts[0][0]); player.x = v.x; player.y = v.y; }
+  const pts = tr.pts.map(p => ({ x: p[0], y: p[1] })); const startAngle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+  const rivals = [];
+  const names = ['Пятёрка', 'Олег', 'Терминатор-42'];
+  for (let i = 0; i < 3; i++) {
+    const perp = startAngle + Math.PI / 2; const off = (i - 1) * 62; const back = 70 + (i === 1 ? 0 : 26);
+    const v = makeVehicle(i === 1 ? 'pajero' : 'sport', pts[0].x + Math.cos(perp) * off - Math.cos(startAngle) * back, pts[0].y + Math.sin(perp) * off - Math.sin(startAngle) * back, { ai: 'rival', angle: startAngle, color: i === 0 ? '#19e6ff' : i === 1 ? '#ffd83d' : '#ff2e88' });
+    v.rival = true; v.raceId = raceSeq++; v.waypoints = pts; v.wpIdx = 1; v.baseSpeed = 360 + i * 18; v.maxSpd = 520 + i * 15; v.driverName = names[i]; v.finished = false; v.speed = 0; rivals.push(v);
+  }
+  session.race = { track: tr, pts, next: 1, startT: game.time, rivals, rivalsFinished: 0, finished: false, best: records.race[tr.id] };
+  toast(`🏁 ${tr.name}: старт! Ставка $500. Чекпоинт 1/${pts.length - 1}`, COLORS.cyan); playSfx('blip'); bus.emit('raceStarted', tr.id); return true;
+}
+export function stopRace(quiet = false) {
+  if (!session.race) return;
+  for (const v of session.race.rivals) { v.removed = true; }
+  session.race = null; for (let i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].removed) vehicles.splice(i, 1);
+  if (!quiet) { toast('Гонка остановлена', COLORS.amber); bus.emit('raceStopped'); }
+}
+export function updateRival(v, dt) {
+  const race = session.race;
+  if (!race || v.finished) { v.speed = lerp(v.speed, 0, dt * 3); if (v.speed > 1) moveVehicleRaw(v, dt); return; }
+  const pts = v.waypoints; if (!pts || !pts.length) return;
+  const last = pts.length - 1; if (v.wpIdx > last) v.wpIdx = last;
+  const wp = pts[v.wpIdx]; const d = dist(v.x, v.y, wp.x, wp.y);
+  if (d < 140) { if (v.wpIdx >= last) { v.finished = true; v.finishTime = game.time - race.startT; race.rivalsFinished = (race.rivalsFinished || 0) + 1; v.speed = 0; bubble(v.x, v.y, pick(['Я первый!', 'Паджерик всех сделал!', '42 — СКОРОСТЬ!']), 'gold', 2.2, 40); playSfx('blip'); return; } v.wpIdx++; }
+  const da = steerVehicleTo(v, wp.x, wp.y, dt, 2.9);
+  const target = v.baseSpeed * (Math.abs(da) > 0.8 ? 0.45 : 1);
+  v.speed = lerp(v.speed, target, dt * 1.8);
+  if (vehicleBlockedAhead(v, 82)) v.speed *= 1 - dt * 3;
+  v.x += Math.cos(v.angle) * v.speed * dt; v.y += Math.sin(v.angle) * v.speed * dt;
+  if (buildingCollision(v.x, v.y, 14)) { v.x = pts[Math.max(0, v.wpIdx - 1)].x + rnd(-40, 40); v.y = pts[Math.max(0, v.wpIdx - 1)].y + rnd(-40, 40); v.angle = Math.atan2(wp.y - v.y, wp.x - v.x); }
+  v.wheelSpin = (v.wheelSpin || 0) + v.speed * dt / 14;
+}
+export function updateRace(dt) {
+  const r = session.race; if (!r) return;
+  r.next = r.next || 1;
+  if (!player.vehicle) { r.offT = (r.offT || 0) + dt; if (r.offT > 5) { toast('Ты бросил тачку! Гонка отменена.', COLORS.red); stopRace(true); } return; }
+  r.offT = 0;
+  const wp = r.pts[r.next]; if (!wp) return;
+  if (dist(player.x, player.y, wp.x, wp.y) < 165) {
+    r.next++; playSfx('checkpoint'); addMoney(40, true);
+    if (r.next >= r.pts.length) finishRace(true);
+    else { toast(`🏁 Чекпоинт ${r.next - 1}/${r.pts.length - 1}! +$40`, COLORS.cyan); }
+  }
+}
+export function finishRace(reachedEnd = true) {
+  const r = session.race; if (!r) return;
+  const time = game.time - r.startT; const tr = r.track; const place = 1 + (r.rivalsFinished || 0); const prize = place === 1 ? 1250 : 300;
+  if (reachedEnd) {
+    addMoney(prize, true); stats.racesWon += place === 1 ? 1 : 0;
+    const prev = records.race[tr.id]; if (place === 1 && (prev === undefined || time < prev)) records.race[tr.id] = Math.round(time * 100) / 100;
+    saveRecords();
+    toast(place === 1 ? `🏆 ПОБЕДА В ${tr.name}! +$${prize}, время ${time.toFixed(1)} с` : `🏁 Финиш: ${place}-е место. +$${prize}`, place === 1 ? COLORS.gold : COLORS.cyan);
+    bubble(player.x, player.y, place === 1 ? 'ПЯТЁРКА ОДОБРЯЕТ! SLAY 42!' : 'В следующий раз порвём!', 'gold', 2.8, 52);
+  }
+  bus.emit('raceFinished', { track: tr.id, place, time, prize });
+  stopRace(true);
+}
+
+/* ============================================================
+   BEAT DRIVE
+   ============================================================ */
+export function judgeBeat() {
+  if (!flags.beatOn) return false;
+  const ph = beat.phase || 0; const near = Math.min(ph, 1 - ph);
+  const win = flags.beatAssist ? 0.3 : 0.17;
+  if (near <= win) {
+    beat.combo++; beat.lastHit = game.time; beat.flash = 1; stats.beatPerfect++;
+    beat.mult = Math.round((1 + Math.min(20, beat.combo) * 0.1) * 10) / 10;
+    if (beat.combo === 4 || beat.combo === 8 || beat.combo === 12 || beat.combo === 16) { bubble(player.x, player.y, `В ТАКТ! ×${beat.mult}`, 'magenta', 1.5, 46); }
+    if (beat.combo > 0 && beat.combo % 5 === 0) addMoney(25, true);
+    bus.emit('beatHit', beat); return true;
+  }
+  if (!flags.beatKeep) { beat.combo = 0; beat.mult = 1; }
+  return false;
+}
+export function updateBeat(dt) {
+  beat.active = !!flags.beatOn && !!player.vehicle;
+  beat.flash = Math.max(0, beat.flash - dt * 4);
+  if (beat.active) {
+    beat.phase = ((beat.phase || 0) + dt * 2) % 1;
+    if (!flags.beatKeep && game.time - (beat.lastHit || -9) > 3.2 && beat.combo > 0) { beat.combo = 0; beat.mult = 1; }
+  } else { beat.combo = 0; beat.mult = 1; beat.phase = 0; }
+  const el = document.getElementById('beatHud'); if (el) { el.classList.toggle('show', beat.active); el.querySelectorAll('i').forEach((n, i) => { n.classList.toggle('on', beat.active && i <= Math.min(3, Math.floor((beat.combo || 0) / 2))); }); const b = document.getElementById('beatMult'); if (b) b.textContent = '×' + (beat.mult || 1); }
+}
+
+/* ============================================================
+   ГЛАВНЫЙ АПДЕЙТ МИРА
+   ============================================================ */
+export function updateWorld(dt) {
+  updateTraffic(dt);
+  updatePeds(dt);
+  updateCops(dt);
+  updateHeli(dt);
+  updateFootCops(dt);
+  updatePickups(dt);
+  updateConvoys(dt);
+  updateArmy(dt);
+  updateAirstrikes(dt);
+  updateRace(dt);
+  updateTurfs(dt);
+  updateBeat(dt);
+  updateBullets(dt);
+  updateProjectiles(dt);
+  updateFires(dt);
+  updateParticles(dt);
+  skyLanterns(dt);
+}
+function skyLanterns(dt) { timers.autosaveT = (timers.autosaveT || 0) + dt; }
+export function expandRoute(pts) { return pts; }

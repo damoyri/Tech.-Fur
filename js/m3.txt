@@ -1,0 +1,731 @@
+/* ============================================================
+   МИССИИ
+   ============================================================ */
+const vibrate = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* ignore */ } };
+function locFront(l, extra = 74) { return l.y + l.h / 2 + extra; }
+function completion() {
+  const done = (player.completedMissions || []).length;
+  return Math.min(100, Math.round(done / MISSIONS.length * 60 + (player.vip ? 8 : 0) + eggsFound.length / EGG_IDS.length * 20 + Math.min(12, (stats.racesWon || 0) * 3)));
+}
+function startMission(id) {
+  const m = MISSIONS.find(x => x.id === id); if (!m) return;
+  closeDialog(); if (game.phase === 'pause') togglePause();
+  const old = session.missionData;
+  if (old && old.vehicle && old.vehicle !== player.vehicle) { old.vehicle.removed = true; const i = vehicles.indexOf(old.vehicle); if (i >= 0) vehicles.splice(i, 1); }
+  if (old && old.extra) for (const ex of old.extra) { ex.removed = true; const i = vehicles.indexOf(ex); if (i >= 0) vehicles.splice(i, 1); }
+  if (old && old.boss && !old.boss.dead) old.boss.dead = true;
+  if (session.race) E.stopRace(true);
+  player.activeMission = m; player.activeMissionId = m.id; E.setWanted(0);
+  const md = session.missionData = { step: 0, timer: m.timer || 0, elapsed: 0, dmgTaken: 0, targetX: 0, targetY: 0, vehicle: null, extra: null, boss: null, checkpoints: [], idx: 0, looted: 0, hint: '' };
+  const L = locations;
+  if (m.id === 'm1') {
+    const v = E.makeVehicle('sport', 8780, 9900, { angle: 0, color: COLORS.magenta, ai: 'parked' });
+    vehicles.push(v); md.vehicle = v; md.targetX = v.x; md.targetY = v.y;
+    md.hint = 'Угони розовый спорткар (он на дороге рядом)';
+  } else if (m.id === 'm2') {
+    md.targetX = L.club.x; md.targetY = locFront(L.club, 74);
+    md.hint = 'NEON UNICORN: забери кассу у менеджера (E у входа)';
+  } else if (m.id === 'm3') {
+    md.checkpoints = [{ x: 9900, y: 9900 }, { x: 11700, y: 11700 }, { x: 9900, y: 13500 }];
+    md.targetX = md.checkpoints[0].x; md.targetY = md.checkpoints[0].y;
+    md.hint = 'Чекпоинт 1/3 • успей за ' + m.timer + 'с'; E.setWanted(2);
+  } else if (m.id === 'm4') {
+    md.targetX = L.base.x; md.targetY = locFront(L.base, 78);
+    md.hint = 'Езжай к ВЧ 42042 и начни штурм (E у КПП)';
+  } else if (m.id === 'm5') {
+    E.startConvoy(true);
+    md.hint = 'Останови и ограбь 3 грузовика конвоя (E рядом с фурой)';
+  } else if (m.id === 'm6') {
+    const k = L.kremlin; const lx = k.x, ly = k.y + k.h / 2 + 110;
+    const limo = E.makeVehicle('limo', lx, ly, { angle: Math.PI / 2, isBoss: true, bossKind: 'mayor', color: '#141018' });
+    const e1 = E.makeVehicle('sedan', lx - 120, ly + 60, { angle: Math.PI / 2, ai: 'cop', color: '#1a1622' });
+    const e2 = E.makeVehicle('uaz', lx + 120, ly + 120, { angle: Math.PI / 2, ai: 'cop', color: '#1a1622' });
+    vehicles.push(limo, e1, e2); md.vehicle = limo; md.extra = [e1, e2]; md.targetX = limo.x; md.targetY = limo.y;
+    md.hint = 'Уничтожь лимузин мэра с мигалками (у Кремль-Сити)';
+  } else if (m.id === 'm7') {
+    md.targetX = 14400; md.targetY = 12600;
+    md.hint = 'Езжай на полигон «Танковый вальс» и завали Терминатора-42';
+  }
+  playSfx('blip'); toast('МИССИЯ: ' + m.title + ' (+$' + m.reward + ')', COLORS.amber); say('Новое задание: ' + m.title, { pitch: 1.05, key: 'mission', gap: 2500 });
+  updateHUD();
+}
+window._startMission = window.startMission = startMission;
+
+function completeMission() {
+  const m = player.activeMission, md = session.missionData; if (!m) return;
+  const reward = m.reward || 0, el = Math.round(md ? md.elapsed : 0), dm = Math.round(md ? md.dmgTaken : 0);
+  E.addMoney(reward, true); stats.missionsDone = (stats.missionsDone || 0) + 1;
+  if (!player.completedMissions.includes(m.id)) player.completedMissions.push(m.id);
+  if (m.grantsVip) player.vip = true;
+  player.activeMission = null; player.activeMissionId = null; session.missionData = null;
+  E.setWanted(0); timers.slowMo = 0.5; playSfx('pass'); saveGame();
+  showBanner('MISSION PASSED', 'passed', m.title + (m.grantsVip ? ' • VIP НАВСЕГДА!' : ''), `Время: ${el}с • Урон: ${dm} • +$${reward} • Прогресс: ${completion()}%`, m.isFinal ? 'СВОБОДНАЯ ИГРА' : 'ДАЛЕЕ');
+  say(m.grantsVip ? 'Миссия пройдена. Ви ай пи статус активирован' : 'Миссия пройдена', { pitch: 1.05, key: 'pass', gap: 5000 });
+}
+function failMission(reason) {
+  if (!player.activeMission) return;
+  player.activeMission = null; player.activeMissionId = null; session.missionData = null; E.setWanted(0);
+  toast('ПРОВАЛ: ' + reason, COLORS.red); playSfx('empty'); say('Миссия провалена', { pitch: 0.9, key: 'fail', gap: 4000 });
+}
+function updateMission(dt) {
+  const m = player.activeMission, md = session.missionData; if (!m || !md) return;
+  md.elapsed += dt;
+  if (md.timer > 0) { md.timer -= dt; if (md.timer <= 0) { failMission('Время вышло'); return; } }
+  const L = locations;
+  const go = (x, y) => { md.targetX = x; md.targetY = y; };
+  const goGarage = () => go(L.garage.x, locFront(L.garage, 74));
+  const goSafe = () => go(L.safehouse.x, locFront(L.safehouse, 74));
+  const arrive = r => Math.hypot(player.x - md.targetX, player.y - md.targetY) < (r || 115);
+  switch (m.id) {
+    case 'm1':
+      if (!md.vehicle || md.vehicle.dead || md.vehicle.removed) { failMission('Спорткар уничтожен'); return; }
+      if (md.step === 0) {
+        if (player.vehicle === md.vehicle) { md.step = 1; goGarage(); E.setWanted(1); md.hint = 'Гони розовый спорткар в SPRAY GARAGE (1★)'; playSfx('blip'); toast('Угон! Гони в гараж, пока копы не проснулись', COLORS.amber); }
+      } else if (arrive(135)) { completeMission(); return; }
+      break;
+    case 'm2':
+      if (md.step === 1 && arrive(120)) { completeMission(); return; }
+      break;
+    case 'm3': {
+      const cp = md.checkpoints[md.idx]; if (!cp) { completeMission(); return; }
+      if (Math.hypot(player.x - cp.x, player.y - cp.y) < 135) {
+        md.idx++; playSfx('checkpoint');
+        if (md.idx >= md.checkpoints.length) { completeMission(); return; }
+        md.targetX = md.checkpoints[md.idx].x; md.targetY = md.checkpoints[md.idx].y; md.hint = `Чекпоинт ${md.idx + 1}/${md.checkpoints.length} • ${Math.ceil(md.timer)}с`;
+        toast('Курьер: чекпоинт ' + md.idx + '/' + md.checkpoints.length + '!', COLORS.cyan);
+      }
+      break;
+    }
+    case 'm4':
+      if (md.step === 0) { if (!md.boss && arrive(160)) { /* E у КПП запускает штурм */ } }
+      else if (md.step === 1) {
+        if (md.boss && (md.boss.dead || md.boss.removed)) { md.step = 2; goGarage(); E.setWanted(3); md.hint = 'Прапорщик повержен! Гони в гараж (3★)'; playSfx('pass'); toast('Прапорщик ВЧ 42042 повержен!', COLORS.gold); }
+      } else if (md.step === 2 && arrive(125)) { completeMission(); return; }
+      break;
+    case 'm5':
+      if (md.step === 0) {
+        if ((md.looted || 0) >= 3) {
+          md.step = 1; goSafe(); E.setWanted(4); md.hint = 'Куш взят! Уходи в убежище (4★)'; playSfx('cash'); toast('💼 Три конвоя ограблены! Дуй в убежище!', COLORS.gold);
+        }
+      } else if (arrive(120)) { completeMission(); return; }
+      break;
+    case 'm6': {
+      const limo = md.vehicle;
+      if (md.step === 0) {
+        if (!limo || limo.dead || limo.removed) {
+          md.step = 1; if (md.extra) for (const ex of md.extra) ex.removed = true; goSafe(); E.setWanted(3); md.hint = 'Мэр повержен! Уходи в убежище (3★)'; playSfx('pass'); camera.shake = Math.max(camera.shake, 16); toast('🚨 Лимузин мэра уничтожен!', COLORS.gold);
+        }
+      } else if (arrive(120)) { completeMission(); return; }
+      break;
+    }
+    case 'm7': {
+      const md2 = md;
+      if (md2.step === 0) {
+        const d = Math.hypot(player.x - 14400, player.y - 12600);
+        if (!md2.boss && d < 1700) {
+          const boss = E.spawnFootCop(14400, 12560, { boss: 'terminator', bossName: 'ТЕРМИНАТОР-42', aggro: true, missionTag: 'm7' });
+          md2.boss = boss; md2.step = 1; md2.hint = 'Завали Терминатора-42 на полигоне!'; E.setWanted(2); playSfx('boom'); camera.shake = Math.max(camera.shake, 12);
+          toast('🤖 ТЕРМИНАТОР-42 ВЫШЕЛ НА ПОЛИГОН!', COLORS.red);
+        }
+      } else if (md2.step === 1) {
+        if (md2.boss && (md2.boss.dead || md2.boss.removed)) { completeMission(); return; }
+      }
+      break;
+    }
+    default: break;
+  }
+  if (player.activeMission && player.activeMissionId === m.id) player.activeMissionId = m.id;
+}
+
+/* ============================================================
+   БАННЕРЫ, WASTED / BUSTED
+   ============================================================ */
+function showBanner(titleTxt, cls, sub, statsTxt, btnTxt) {
+  exitPointerLock(); clearInputs();
+  const dm = $('dialogModal'); if (dm) dm.classList.add('hidden');
+  const ww = $('weaponWheel'); if (ww) ww.classList.add('hidden');
+  const pb = $('photoBar'); if (pb) pb.classList.add('hidden');
+  const hud = $('hud'); if (hud && game.phase !== 'photo') hud.classList.remove('hidden');
+  setState('banner');
+  const bt = $('bannerTitle'); if (bt) { bt.textContent = titleTxt; bt.className = 'banner-title ' + (cls || ''); }
+  setText('bannerSub', sub || ''); setText('bannerStats', statsTxt || '');
+  const bb = $('bannerBtn'); if (bb) bb.textContent = btnTxt || 'ПРОДОЛЖИТЬ';
+  const bs = $('bannerScreen'); if (bs) bs.classList.remove('hidden');
+}
+function hideBanner() {
+  const bs = $('bannerScreen'); if (bs) bs.classList.add('hidden');
+  if (game.phase === 'banner') setState('play');
+  saveGame(); updateContinueButton();
+}
+function triggerWasted() {
+  if (flags.godImm) { player.hp = player.maxHp; player.dead = false; return; }
+  if (game.phase !== 'play') return;
+  stats.deaths = (stats.deaths || 0) + 1; player.money = Math.max(0, player.money - 100);
+  failMission('Ты потерял сознание'); E.stopRace(true); E.setWanted(0);
+  player.vehicle = null; player.hp = player.maxHp; player.dead = false; player.drunkTimer = 0; player.z = 0; player.vz = 0;
+  player.airT = 0; player.landT = 0; player.flying = false; player.boosting = false; player.charging = false; player.chargeT = 0;
+  player.laserActive = false; player.laserCd = 0; setLaserLoop(false);
+  const h = locations.hospital; player.x = h.x; player.y = locFront(h, 78); player.angle = -Math.PI / 2;
+  camera.x = player.x; camera.y = player.y; camera.shake = 0;
+  playSfx('boom'); vibrate(60); saveGame();
+  showBanner('WASTED', 'wasted', 'Больница №42. −$100 и потерянные нервы.', 'Регенерация включена. В следующий раз — Паджерик.', 'ВОССТАНОВИТЬСЯ');
+  say('Ты отключился. Больница сорок два', { pitch: 0.9, key: 'wasted', gap: 3000 });
+}
+function triggerBusted() {
+  if (flags.godImm || flags.noWanted) { E.setWanted(0); return; }
+  if (game.phase !== 'play') return;
+  stats.arrests = (stats.arrests || 0) + 1; player.money = Math.max(0, player.money - 150);
+  player.ownedWeapons = ['fists']; player.weaponId = 'fists'; player.ammo = {}; player.mag = {}; player.reloadT = 0; player.reloadId = null;
+  failMission('Арест'); E.stopRace(true); E.setWanted(0);
+  player.vehicle = null; player.hp = player.maxHp; player.dead = false; player.z = 0; player.vz = 0; player.airT = 0; player.landT = 0;
+  player.flying = false; player.boosting = false; player.charging = false; player.chargeT = 0; player.laserActive = false; setLaserLoop(false);
+  const h = locations.hospital; player.x = h.x + 130; player.y = locFront(h, 78); player.angle = -Math.PI / 2;
+  camera.x = player.x; camera.y = player.y; camera.shake = 0;
+  vibrate(60); playSfx('door'); saveGame();
+  showBanner('BUSTED', 'busted', 'Оружие конфисковано, −$150.', 'Свободен по звонку адвоката из Пятёрочки.', 'НА СВОБОДУ');
+  say('Задержан. Оружие конфисковано', { pitch: 0.95, key: 'busted', gap: 3000 });
+}
+
+/* ============================================================
+   ФОТО-РЕЖИМ
+   ============================================================ */
+function applyPhotoFilter(f) {
+  photoCam.filter = f || 'none';
+  const cls = ['photo-neon', 'photo-noir', 'photo-sunset'];
+  [getCanvas2D(), getCanvas3D()].forEach(c => { if (!c) return; c.classList.remove(...cls); if (photoCam.filter !== 'none') c.classList.add('photo-' + photoCam.filter); });
+  [['photoFilterNone', 'none'], ['photoFilterNeon', 'neon'], ['photoFilterNoir', 'noir'], ['photoFilterSunset', 'sunset']].forEach(([id, f2]) => { const b = $(id); if (b) b.classList.toggle('active', f2 === photoCam.filter); });
+}
+function togglePhotoMode() {
+  if (game.phase === 'play') {
+    exitPointerLock(); clearInputs(); setState('photo');
+    photoCam.x = player.x; photoCam.y = player.y; photoCam.z = 14; photoCam.dist = 260;
+    photoCam.yaw = input.camYaw || player.angle || -Math.PI / 2; photoCam.pitch = 0.38; photoCam.orbit = photoCam.yaw; photoCam.filter = 'none';
+    $('hud').classList.add('hidden'); $('photoBar').classList.remove('hidden'); applyPhotoFilter('none');
+    toast('📷 ФОТО-РЕЖИМ: WASD — камера, Q/E — поворот, Space/Shift — наклон, колесо — зум, P — выход', COLORS.cyan);
+  } else if (game.phase === 'photo') {
+    setState('play'); applyPhotoFilter('none'); $('photoBar').classList.add('hidden'); $('hud').classList.remove('hidden');
+    if (settings.muted) $('muteBtn').textContent = '🔇';
+    toast('Фото-режим выключен', COLORS.cyan);
+  }
+}
+function updatePhoto(dt) {
+  const k = input.keys, sp = 520 * dt;
+  if (k.KeyA || k.ArrowLeft) photoCam.x -= sp; if (k.KeyD || k.ArrowRight) photoCam.x += sp;
+  if (k.KeyW || k.ArrowUp) photoCam.y -= sp; if (k.KeyS || k.ArrowDown) photoCam.y += sp;
+  if (k.KeyQ) photoCam.yaw -= dt * 1.4; if (k.KeyE) photoCam.yaw += dt * 1.4;
+  if (k.Space) photoCam.pitch = clamp(photoCam.pitch - dt * 0.9, -0.25, 1.1);
+  if (k.ShiftLeft || k.ShiftRight) photoCam.pitch = clamp(photoCam.pitch + dt * 0.9, -0.25, 1.1);
+  photoCam.x = clamp(photoCam.x, 100, WORLD_W - 100); photoCam.y = clamp(photoCam.y, 100, WORLD_H - 100);
+  photoCam.dist = clamp(photoCam.dist || 260, 90, 900);
+  camera.x = photoCam.x; camera.y = photoCam.y;
+}
+function capturePhotoPNG() {
+  try {
+    const use3d = game.mode === '3d' && renderer3D.ready;
+    const src = use3d ? getCanvas3D() : getCanvas2D();
+    if (!src || !src.width || !src.height) { toast('PNG недоступен', COLORS.red); return; }
+    const out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
+    const c = out.getContext('2d');
+    const parts = [PHOTO_FILTERS[photoCam.filter || 'none'], STYLE_FILTERS[settings.style]].filter(x => x && x !== 'none');
+    c.filter = parts.length ? parts.join(' ') : 'none';
+    c.drawImage(src, 0, 0, out.width, out.height); c.filter = 'none';
+    const name = `neon-vice-42-${Date.now()}.png`;
+    const download = url => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+    if (out.toBlob) out.toBlob(blob => { if (!blob) { toast('PNG недоступен', COLORS.red); return; } const url = URL.createObjectURL(blob); download(url); setTimeout(() => URL.revokeObjectURL(url), 2500); toast('📸 Снимок сохранён: ' + name, COLORS.green); playSfx('pickup'); }, 'image/png');
+    else { download(out.toDataURL('image/png')); toast('📸 Снимок сохранён: ' + name, COLORS.green); }
+  } catch (e) { toast('PNG недоступен', COLORS.red); }
+}
+
+/* ============================================================
+   ПРИЦЕЛ, КАМЕРА, ПРОЧИЕ ДЕЙСТВИЯ
+   ============================================================ */
+let prevStyle = 'neon';
+function getAimAngle() {
+  if (game.mode === '3d') return input.camYaw || 0;
+  const w = getActiveWeapon();
+  if (coarse || flags.autoAim) {
+    if (w && w.cat !== 'melee' && w.kind !== 'throw') {
+      let best = null, bd = 420;
+      for (const p of peds) { if (p.dead) continue; const d = Math.hypot(p.x - player.x, p.y - player.y); if (d < bd) { bd = d; best = p; } }
+      for (const fc of footCops) { if (fc.dead || fc.ally) continue; const d = Math.hypot(fc.x - player.x, fc.y - player.y); if (d < bd) { bd = d; best = fc; } }
+      if (best) return Math.atan2(best.y - player.y, best.x - player.x);
+    }
+    return player.angle;
+  }
+  const sw = renderer2D.screenToWorld(input.mouseX, input.mouseY);
+  return Math.atan2(sw.y - player.y, sw.x - player.x);
+}
+function cycleCam() {
+  player.camPreset = ((player.camPreset || 0) + 1) % 3;
+  toast(['📷 КАМЕРА: СТАНДАРТ', '📷 КАМЕРА: БЛИЖЕ', '📷 КАМЕРА: ШИРЕ'][player.camPreset], COLORS.cyan);
+}
+function toggleToon() {
+  if (settings.style === 'toon') { settings.style = prevStyle === 'toon' ? 'neon' : prevStyle; }
+  else { prevStyle = settings.style; settings.style = 'toon'; }
+  applyStyle(); buildStyleGrid(); saveGame();
+  const st = STYLES.find(x => x[0] === settings.style);
+  toast('Стиль: ' + (st ? st[1] : settings.style), COLORS.cyan);
+}
+function togglePause() {
+  if (game.phase === 'play') {
+    exitPointerLock(); clearInputs(); setState('pause');
+    const ps = $('pauseScreen'); if (ps) ps.classList.remove('hidden');
+    drawFullMap(); updateModeButtons(); syncSettingsUI(); buildMechList(); buildTurfTab();
+  } else if (game.phase === 'pause') {
+    const ps = $('pauseScreen'); if (ps) ps.classList.add('hidden');
+    setState('play');
+  }
+}
+function drawFullMap() { try { renderer2D.renderFullMap($('fullMapCanvas')); } catch (e) { console.warn('fullmap', e); } }
+function toggleMute() {
+  settings.muted = !settings.muted; updateMasterGain(); if (settings.muted) cancelSpeech();
+  const b = $('muteBtn'); if (b) { b.textContent = settings.muted ? '🔇' : '🔊'; b.classList.toggle('muted', settings.muted); }
+  saveGame();
+}
+function switchRadio() {
+  cycleRadio(1); beat.combo = 0;
+  setText('radioStation', radio.name); setText('radioTicker', radio.ticker);
+  toast('Радио: ' + radio.name, COLORS.magenta);
+  if (radio.mode === 'talk') say('В эфире Vice Talk! Курс голды вырос на четыреста процентов', { pitch: 1.1, key: 'talk', gap: 6000 });
+}
+
+/* ============================================================
+   КОЛЕСО ОРУЖИЯ
+   ============================================================ */
+function openWeaponWheel() {
+  if (game.phase !== 'play') return;
+  const grid = $('weaponWheelGrid'), ww = $('weaponWheel'); if (!grid || !ww) return;
+  let h = '';
+  for (const [cat, label] of WCATS) {
+    const list = WEAPONS.filter(w => w.cat === cat); if (!list.length) continue;
+    h += `<div class="wheel-cat">${label}</div><div class="wheel-row">`;
+    for (const w of list) {
+      const owned = w.id === 'fists' || player.ownedWeapons.includes(w.id);
+      const act = player.weaponId === w.id;
+      const cnt = w.kind === 'melee' ? '∞' : w.kind === 'throw' ? (player.mag[w.id] || 0) : ((player.mag[w.id] || 0) + '/' + (player.ammo[w.id] || 0));
+      h += `<button type="button" class="wheel-slot${act ? ' active' : ''}${owned ? '' : ' locked'}${w.gold ? ' goldslot' : ''}" onclick="window._wheelPick('${w.id}')"><b>${w.name}</b><br><span style="font-size:10px;opacity:.75">${owned ? cnt : '🔒'}</span></button>`;
+    }
+    h += '</div>';
+  }
+  h += `<div class="wheel-cat">СУПЕРСПОСОБНОСТИ</div><div class="wheel-row"><button type="button" class="wheel-slot laserslot${player.laserActive ? ' active' : ''}" onclick="window._wheelLaser()"><b>ЛАЗЕРЫ (L)</b><br><span style="font-size:10px;opacity:.75">${player.laserActive ? 'ВКЛ' : 'ВЫКЛ'}</span></button><button type="button" class="wheel-slot" onclick="window._wheelBullet()"><b>BULLET TIME (X)</b><br><span style="font-size:10px;opacity:.75">${timers.btTimer > 0 ? 'АКТИВНО' : 'ГОТОВ'}</span></button></div>`;
+  grid.innerHTML = h;
+  exitPointerLock(); clearInputs(); setState('wheel'); ww.classList.remove('hidden');
+}
+function closeWeaponWheel() {
+  const ww = $('weaponWheel'); if (ww) ww.classList.add('hidden');
+  if (game.phase === 'wheel') setState('play');
+}
+window._wheelPick = id => {
+  if (player.ownedWeapons.includes(id)) { E.selectWeapon(id); const w = weaponById(id); toast('Оружие: ' + w.name, w.gold ? COLORS.gold : COLORS.cyan); closeWeaponWheel(); }
+  else toast('Не куплено: ' + weaponById(id).name, COLORS.amber);
+};
+window._wheelLaser = () => { closeWeaponWheel(); E.toggleLaser(); };
+window._wheelBullet = () => { closeWeaponWheel(); E.toggleBulletTime(); };
+
+/* ============================================================
+   ВВОД
+   ============================================================ */
+function updatePointerHint() {
+  const el = $('pointerHint'); if (!el) return;
+  const need = game.mode === '3d' && game.phase === 'play' && !input.pointerLocked && !coarse;
+  if (el.classList.contains('hidden') === need) el.classList.toggle('hidden', !need);
+}
+function bindInput() {
+  window.addEventListener('keydown', e => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) { if (e.code === 'Escape') t.blur(); return; }
+    initAudio(); input.keys[e.code] = true;
+    keySeq = (keySeq + (e.key || '').toLowerCase()).slice(-8);
+    if (keySeq.includes('aboba')) { keySeq = ''; toggleMemeMode(); }
+    if (e.repeat) return;
+    if (e.code === 'KeyM') { toggleMute(); return; }
+    if (e.code === 'KeyP' && (game.phase === 'play' || game.phase === 'photo')) { togglePhotoMode(); return; }
+    if (e.code === 'KeyV' && (game.phase === 'play' || game.phase === 'pause')) { setMode(game.mode === '2d' ? '3d' : '2d', true); return; }
+    if (game.phase === 'wheel') { if (e.code === 'KeyQ' || e.code === 'Escape') { e.preventDefault(); closeWeaponWheel(); } return; }
+    if (game.phase === 'photo') { if (e.code === 'Escape') togglePhotoMode(); return; }
+    if (game.phase === 'play') {
+      if (e.code === 'Escape') { e.preventDefault(); togglePause(); }
+      else if (e.code === 'Tab') { e.preventDefault(); togglePause(); }
+      else if (e.code === 'KeyF') E.tryToggleVehicle();
+      else if (e.code === 'KeyE') tryInteract();
+      else if (e.code === 'KeyG') E.toggleFly();
+      else if (e.code === 'KeyL') E.toggleLaser();
+      else if (e.code === 'KeyH') E.honkHorn();
+      else if (e.code === 'KeyT') E.doEmote();
+      else if (e.code === 'KeyU') E.toggleArmy();
+      else if (e.code === 'KeyK') E.radialWave();
+      else if (e.code === 'KeyX') E.toggleBulletTime();
+      else if (e.code === 'KeyC' && !player.flying) cycleCam();
+      else if (e.code === 'KeyB') toggleToon();
+      else if (e.code === 'KeyR') { if (player.vehicle) switchRadio(); else E.startReload(); }
+      else if (e.code === 'KeyQ') { e.preventDefault(); openWeaponWheel(); }
+      else if (e.code === 'Space' && !player.vehicle && !player.flying) { e.preventDefault(); player.jumpQueued = true; }
+      else if (e.code === 'KeyN') { const a = player.aimAngle ?? player.angle; E.airstrike(player.x + Math.cos(a) * 520, player.y + Math.sin(a) * 520); }
+      else if (e.code === 'KeyJ') E.callReinforcements();
+      else if (/^Digit[1-9]$/.test(e.code)) {
+        const id = QUICK[parseInt(e.code.slice(5), 10) - 1]; if (!id) return;
+        if (player.ownedWeapons.includes(id)) { E.selectWeapon(id); toast('Оружие: ' + weaponById(id).name, id === 'golda' ? COLORS.gold : COLORS.cyan); }
+        else toast('Не куплено: ' + weaponById(id).name, COLORS.amber);
+      }
+    }
+    else if (game.phase === 'pause' && e.code === 'Escape') { e.preventDefault(); togglePause(); }
+    else if (game.phase === 'dialog' && e.code === 'Escape') closeDialog();
+    else if (game.phase === 'banner' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); hideBanner(); }
+    else if (game.phase === 'modesel' && e.code === 'Escape') { $('modeSelectScreen').classList.add('hidden'); $('titleScreen').classList.remove('hidden'); setState('title'); }
+  });
+  window.addEventListener('keyup', e => { input.keys[e.code] = false; });
+  window.addEventListener('wheel', e => {
+    if (game.phase === 'photo') { photoCam.dist = clamp((photoCam.dist || 260) * (e.deltaY > 0 ? 1.08 : 0.93), 90, 900); return; }
+    if (game.phase === 'play' && !player.vehicle) E.cycleWeapon(e.deltaY > 0 ? 1 : -1);
+  }, { passive: true });
+  window.addEventListener('mousemove', e => {
+    input.mouseX = e.clientX; input.mouseY = e.clientY;
+    if (game.mode === '3d' && input.pointerLocked && game.phase === 'play') {
+      input.camYaw += e.movementX * 0.0028;
+      input.camPitch = clamp(input.camPitch + e.movementY * 0.0022, -0.35, 0.72);
+    }
+  });
+  window.addEventListener('contextmenu', e => { if (game.phase === 'play' && (e.target === getCanvas2D() || e.target === getCanvas3D())) e.preventDefault(); });
+  window.addEventListener('mousedown', e => {
+    if (game.phase !== 'play') return;
+    initAudio();
+    if (e.target && e.target.closest && e.target.closest('button, .overlay, .modal-card')) return;
+    if (e.button === 1) { e.preventDefault(); E.toggleLaser(); return; }
+    if (e.button === 2) { input.rightDown = true; return; }
+    if (e.button === 0) {
+      if (game.mode === '3d' && !input.pointerLocked && e.target === getCanvas3D()) { try { getCanvas3D().requestPointerLock(); } catch (err) { /* ignore */ } }
+      input.mouseDown = true;
+    }
+  });
+  window.addEventListener('mouseup', e => { if (e.button === 2) input.rightDown = false; if (e.button === 0) input.mouseDown = false; });
+  document.addEventListener('pointerlockchange', () => {
+    input.pointerLocked = document.pointerLockElement === getCanvas3D();
+    updatePointerHint();
+  });
+  window.addEventListener('blur', () => { if (game.phase === 'play') togglePause(); clearInputs(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (game.phase === 'play') togglePause(); saveGame(); } });
+  window.addEventListener('pagehide', () => saveGame());
+  window.addEventListener('resize', () => { renderer2D.resize(); if (renderer3D.ready) renderer3D.resize(); });
+  if (coarse) {
+    const joy = $('joyZone'), knob = $('joyKnob');
+    if (joy && knob) {
+      let jAct = false, jx0 = 0, jy0 = 0;
+      joy.addEventListener('touchstart', e => { initAudio(); jAct = true; const r = joy.getBoundingClientRect(); jx0 = r.left + r.width / 2; jy0 = r.top + r.height / 2; }, { passive: true });
+      joy.addEventListener('touchmove', e => {
+        if (!jAct) return; const t = e.touches[0], dx = t.clientX - jx0, dy = t.clientY - jy0, d = Math.min(42, Math.hypot(dx, dy)), a = Math.atan2(dy, dx);
+        knob.style.transform = `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px)`; input.joyX = Math.cos(a) * (d / 42); input.joyY = Math.sin(a) * (d / 42);
+      }, { passive: true });
+      const jEnd = () => { jAct = false; input.joyX = 0; input.joyY = 0; knob.style.transform = 'translate(0,0)'; };
+      joy.addEventListener('touchend', jEnd); joy.addEventListener('touchcancel', jEnd);
+    }
+    const lz = $('lookZone');
+    if (lz) {
+      let lx = 0, ly = 0, lAct = false;
+      lz.addEventListener('touchstart', e => { lAct = true; lx = e.touches[0].clientX; ly = e.touches[0].clientY; }, { passive: true });
+      lz.addEventListener('touchmove', e => {
+        if (!lAct || game.mode !== '3d') return; const t = e.touches[0];
+        input.camYaw += (t.clientX - lx) * 0.006; input.camPitch = clamp(input.camPitch + (t.clientY - ly) * 0.005, -0.3, 0.7); lx = t.clientX; ly = t.clientY;
+      }, { passive: true });
+      lz.addEventListener('touchend', () => { lAct = false; }, { passive: true });
+    }
+    document.querySelectorAll('.tbtn').forEach(btn => {
+      const act = btn.dataset.act;
+      const down = e => {
+        e.preventDefault(); initAudio();
+        if (game.phase !== 'play') return;
+        if (act === 'car') E.tryToggleVehicle(); else if (act === 'use') tryInteract(); else if (act === 'wheel') openWeaponWheel();
+        else if (act === 'horn') E.honkHorn(); else if (act === 'fly') E.toggleFly(); else if (act === 'laser') E.toggleLaser();
+        else if (act === 'emo') E.doEmote(); else if (act === 'army') E.toggleArmy(); else if (act === 'wave') E.radialWave();
+        else if (act === 'bt') E.toggleBulletTime(); else if (act === 'cam') cycleCam(); else if (act === 'toon') toggleToon();
+        else if (act === 'reload') { if (player.vehicle) switchRadio(); else E.startReload(); }
+        else if (act === 'fire') input.touchFire = true;
+        else if (act === 'sprint') input.touchSprint = true;
+        else if (act === 'aim') input.rightDown = true;
+        else if (act === 'brake') { if (player.vehicle || player.flying) input.touchBrake = true; else player.jumpQueued = true; }
+      };
+      const up = e => { if (e) e.preventDefault(); if (act === 'fire') input.touchFire = false; if (act === 'brake') input.touchBrake = false; if (act === 'sprint') input.touchSprint = false; if (act === 'aim') input.rightDown = false; };
+      btn.addEventListener('touchstart', down, { passive: false }); btn.addEventListener('touchend', up); btn.addEventListener('touchcancel', up);
+      btn.addEventListener('mousedown', down); btn.addEventListener('mouseup', up); btn.addEventListener('mouseleave', up);
+    });
+  }
+}
+
+/* ============================================================
+   ШАГ ИГРЫ
+   ============================================================ */
+function stepGame(dt) {
+  if (game.phase === 'photo') { updatePhoto(dt); return; }
+  if (game.phase !== 'play') return;
+  if (timers.hitStop > 0) { timers.hitStop -= dt; return; }
+  RDT = dt;
+  const bt0 = timers.btTimer, sl0 = timers.slowMo;
+  let ts = 1; if (sl0 > 0) ts *= 0.38; if (bt0 > 0) ts *= 0.38;
+  const gdt = dt * ts;
+  game.time += dt;
+  if (!flags.timeFreeze) game.worldTime = (game.worldTime + gdt * (flags.timeFast ? 4 : flags.timeSlow ? 0.5 : 1)) % DAY_LEN;
+  if (flags.nightLock) game.worldTime = DAY_LEN * 0.85; if (flags.dayLock) game.worldTime = DAY_LEN * 0.29;
+  setGameTime(game.worldTime);
+  // погода
+  weather.timer -= dt;
+  if (weather.timer <= 0 && !flags.rainForce && !flags.rainNever) {
+    if (weather.raining) { weather.raining = false; weather.wetTimer = 60; weather.timer = rnd(90, 160); toast('Дождь закончился', COLORS.cyan); }
+    else { weather.raining = true; weather.timer = rnd(32, 60); toast('Неоновый дождь!', COLORS.cyan); }
+  }
+  if (flags.rainForce) weather.raining = true; if (flags.rainNever) weather.raining = false;
+  if (weather.wetTimer > 0) weather.wetTimer = Math.max(0, weather.wetTimer - dt);
+  if (weather.raining && Math.random() < dt * 0.06) weather.lightning = 1;
+  if (weather.lightning > 0) weather.lightning = Math.max(0, weather.lightning - dt * 3);
+  setRain(weather.raining);
+  const le = $('lightning'); if (le) le.style.opacity = (weather.lightning > 0 ? (0.25 + weather.lightning * 0.55).toFixed(2) : '0');
+  // VIP и GOD
+  if (player.vip) { player.vipIncomeTimer += dt; if (player.vipIncomeTimer >= 60) { player.vipIncomeTimer = 0; E.addMoney(40, true); toast('VIP-вклад: +$40', COLORS.amber); } }
+  if (flags.godMoney) player.money = 999999999;
+  if (timers.streakT > 0) { timers.streakT -= dt; if (timers.streakT <= 0) timers.killStreak = 0; }
+  // прицел и огонь
+  const w = getActiveWeapon();
+  player.aimAngle = getAimAngle();
+  if (!player.vehicle && !player.flying && !coarse && game.mode === '2d') player.angle = player.aimAngle;
+  const fireHeld = (input.mouseDown || input.touchFire) && !player.vehicle && !player.flying && !player.dead;
+  if (player.charging) { if (!fireHeld || w.kind !== 'throw') player.charging = false; }
+  else if (fireHeld && !prevFireHeld && w.kind === 'throw') { player.charging = true; player.chargeT = 0; }
+  player.wasFirePressed = fireHeld && !prevFireHeld;
+  prevFireHeld = fireHeld;
+  player.aimHeld = input.rightDown && !player.vehicle && !player.flying;
+  // игрок и мир
+  if (player.vehicle) E.updatePlayerVehicle(gdt); else E.updatePlayerOnFoot(gdt);
+  if (game.phase !== 'play') return;
+  E.updateWorld(gdt);
+  if (game.phase !== 'play') return;
+  timers.btTimer = Math.max(0, bt0 - dt); timers.slowMo = Math.max(0, sl0 - dt);
+  player.nearInteract = findNearestInteract();
+  updateMission(dt);
+  if (game.phase !== 'play') return;
+  // арест
+  if (player.wanted > 0 && !player.vehicle && !player.flying && !flags.noWanted && !session.race) {
+    let close = false;
+    for (const fc of footCops) { if (!fc.dead && fc.faction === 'cop' && Math.hypot(fc.x - player.x, fc.y - player.y) < 68) { close = true; break; } }
+    if (!close) for (const v of vehicles) { if (v.ai === 'cop' && !v.dead && Math.abs(v.speed) < 90 && Math.hypot(v.x - player.x, v.y - player.y) < 95) { close = true; break; } }
+    player.bustedTimer = close ? (player.bustedTimer || 0) + dt : Math.max(0, (player.bustedTimer || 0) - dt * 1.6);
+    if (player.bustedTimer >= 2.2) { player.bustedTimer = 0; E.setWanted(0); triggerBusted(); return; }
+  } else player.bustedTimer = 0;
+  // камера
+  const v = player.vehicle;
+  let tz = v ? clamp(0.95 - Math.abs(v.speed) / 3200, 0.72, 0.95) : (player.flying ? 0.78 : 1.0);
+  if (input.rightDown && w.zoom && !v) tz = 0.62;
+  camera.targetZoom = tz; camera.zoom += (tz - camera.zoom) * Math.min(1, dt * 3.5);
+  const ck = 1 - Math.exp(-7 * dt);
+  camera.x += (player.x - camera.x) * ck; camera.y += (player.y - camera.y) * ck;
+  camera.shake *= Math.exp(-6 * dt); if (camera.shake < 0.05) camera.shake = 0;
+  if (v) { camera.x += (v.x - player.x) * 0.6; camera.y += (v.y - player.y) * 0.6; }
+  // автосохранение
+  if (timers.autosaveT >= 30) { timers.autosaveT = 0; saveGame(); updateContinueButton(); }
+  // HUD
+  hudAcc += dt; if (hudAcc >= 0.08) { hudAcc = 0; updateHUD(); }
+  // страховка от NaN
+  if (!Number.isFinite(player.x) || !Number.isFinite(player.y)) { player.x = 9000; player.y = 9690; camera.x = 9000; camera.y = 9690; }
+  if (!Number.isFinite(player.hp)) player.hp = player.maxHp;
+  if (!Number.isFinite(player.money)) player.money = 0;
+}
+
+let lastTime = 0, acc = 0;
+function loop(ts) {
+  if (!lastTime) lastTime = ts;
+  const raw = Math.min(0.05, Math.max(0, (ts - lastTime) / 1000 || 0)); lastTime = ts;
+  const menu = game.phase === 'title' || game.phase === 'modesel';
+  if (!menu && !document.hidden) {
+    acc += raw; if (acc > 0.25) acc = 0.25;
+    let n = 0; while (acc >= FIXED_DT && n < 5) { stepGame(FIXED_DT); acc -= FIXED_DT; n++; }
+  } else acc = 0;
+  if (game.phase === 'play') tickMusic(raw);
+  if (menu) renderer2D.render();
+  else if (game.mode === '3d' && renderer3D.ready) renderer3D.render(raw);
+  else if (game.mode === '2d') renderer2D.render();
+  updateBubblesDOM(raw); updateFxOverlay(); updatePointerHint();
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   САМОПРОВЕРКА
+   ============================================================ */
+function runSelfCheck() {
+  const issues = [], ok = [];
+  const reqIds = ['gameCanvas', 'threeCanvas', 'accentCanvas', 'hud', 'moneyTxt', 'hpBar', 'arBar', 'stBar', 'weaponTxt', 'starsTxt', 'clockTxt', 'districtTxt', 'minimap', 'promptBox', 'toastArea', 'killfeed', 'missionHud', 'radioBar', 'speedo', 'speedoWrap', 'weaponWheel', 'weaponWheelGrid', 'wheelClose', 'photoBar', 'touchControls', 'touchBtns', 'joyZone', 'joyKnob', 'titleScreen', 'startNewBtn', 'continueBtn', 'modeSelectScreen', 'pick2DCard', 'pick3DCard', 'modeBackBtn', 'loading3D', 'load3DFill', 'pauseScreen', 'fullMapCanvas', 'seg2DBtn', 'seg3DBtn', 'qualitySel', 'diffSel', 'volSlider', 'censorTgl', 'vibeTgl', 'exportSaveBtn', 'importSaveBtn', 'importFileInput', 'selfCheckBtn', 'godImmTgl', 'godMoneyTgl', 'godFlyTgl', 'godLaserTgl', 'godAmmoTgl', 'godNoWantedTgl', 'godCashBtn', 'godArsenalBtn', 'spawnSel', 'spawnCarBtn', 'spawnPajeroBtn', 'spawnSportBtn', 'spawnMotoBtn', 'memeModeTgl', 'armyBtn', 'waveBtn', 'styleGrid', 'fitGrid', 'mechSearch', 'mechCat', 'mechList', 'mechCount', 'mechArmyBtn', 'mechWaveBtn', 'mechResetBtn', 'resumeBtn', 'restartMissionBtn', 'toTitleBtn', 'dialogModal', 'dialogContent', 'bannerScreen', 'bannerTitle', 'bannerSub', 'bannerStats', 'bannerBtn', 'fadeLayer', 'modeWipe', 'fxOverlay', 'recBadge', 'crosshair', 'scopeOverlay', 'pointerHint', 'bubbleLayer', 'memePop', 'eggCountTxt', 'muteBtn', 'pauseIconBtn', 'radioStation', 'radioTicker', 'lookZone', 'lightning', 'blind', 'beatHud', 'beatMult', 'turfBar', 'turfList', 'raceList', 'recList', 'turfCollectBtn', 'turfIncomeTxt', 'tab-turf'];
+  reqIds.forEach(id => { if (!$(id)) issues.push('Нет DOM #' + id); });
+  if (!issues.length) ok.push('DOM: все ' + reqIds.length + ' элементов на месте');
+  Object.keys(DEFAULT_FLAGS).forEach(k => { if (typeof flags[k] !== 'boolean') issues.push('Флаг не boolean: ' + k); });
+  if (MECH.length < 200) issues.push('MECH.length=' + MECH.length + ' (<200)'); else ok.push('Механик: ' + MECH.length);
+  const seen = new Set();
+  MECH.forEach(m => { const k = m.t + m.n; if (seen.has(k)) issues.push('Дубль механики: ' + m.n); seen.add(k); if (m.t === 't' && !(m.f in DEFAULT_FLAGS)) issues.push('Механика без флага: ' + m.f); });
+  const wids = new Set(); WEAPONS.forEach(w => { if (wids.has(w.id)) issues.push('Дубль оружия: ' + w.id); wids.add(w.id); });
+  const f = v => Number.isFinite(v);
+  if (!f(player.x) || !f(player.y) || !f(player.hp) || !f(player.money)) issues.push('NaN у игрока');
+  if (!f(camera.x) || !f(camera.y)) issues.push('NaN у камеры');
+  if (vehicles.some(v => !f(v.x) || !f(v.y) || !f(v.speed))) issues.push('NaN у машины');
+  if (peds.some(p => !f(p.x) || !f(p.y))) issues.push('NaN у пешехода');
+  if (turfs.some(t => !f(t.control) || !f(t.bank))) issues.push('NaN у района');
+  if (session.race && (!f(session.race.startT) || !f(session.race.next))) issues.push('NaN у гонки');
+  if (renderer3D.ready) {
+    if (renderer3D.pedInst && renderer3D.pedInst.count < Math.min(peds.length, MAX_PEDS)) issues.push('3D: peds ' + renderer3D.pedInst.count + ' < ' + Math.min(peds.length, MAX_PEDS));
+    if (renderer3D.armyInst && renderer3D.armyInst.body.count !== ARMY_N) issues.push('3D: армия ' + renderer3D.armyInst.body.count + ' ≠ ' + ARMY_N);
+    else if (renderer3D.armyInst) ok.push('3D: армия ' + ARMY_N);
+  }
+  try {
+    const m = renderer2D.ctx.getTransform(); if (!f(m.a) || !f(m.d)) issues.push('2D: NaN в трансформе');
+    if (!(renderer2D.canvas.width >= 2 && renderer2D.canvas.height >= 2)) issues.push('2D: канвас не инициализирован');
+  } catch (e) { issues.push('2D: ' + e.message); }
+  try { console.log('%cNEON VICE v4.1 SELFCHECK', 'color:#19e6ff;font-weight:bold'); console.table(issues.length ? issues.map(x => ({ issue: x })) : ok.map(x => ({ ok: x }))); } catch (e) { /* ignore */ }
+  toast(issues.length ? '⚠ SELFCHECK: проблем ' + issues.length : '✅ SELFCHECK OK: ' + ok.length + ' проверок', issues.length ? COLORS.red : COLORS.green);
+  return { issues, ok, mech: MECH.length, flags: Object.keys(flags).length, peds: peds.length, vehicles: vehicles.length, turfs: turfs.map(t => Math.round(t.control)), mode: game.mode, phase: game.phase, threeReady: !!renderer3D.ready };
+}
+window.runSelfCheck = runSelfCheck;
+
+/* ============================================================
+   UI-ПРИВЯЗКИ И СТАРТ
+   ============================================================ */
+function bindTap(id, fn) {
+  const el = $(id); if (!el) return;
+  const run = e => { if (e) e.stopPropagation(); initAudio(); fn(e); };
+  el.addEventListener('click', run);
+  el.addEventListener('touchend', e => { e.preventDefault(); run(e); }, { passive: false });
+}
+function enterGameWithMode(mode, useSave) {
+  if (useSave) { const d = loadSave(); if (d) applySaveData(d); }
+  $('titleScreen').classList.add('hidden'); $('modeSelectScreen').classList.add('hidden'); $('hud').classList.remove('hidden');
+  setState('play'); applyMemeMode(); syncSettingsUI();
+  setMode(mode, false).then(ok => {
+    if (!ok && mode === '3d') setMode('2d', false);
+    camera.x = player.x; camera.y = player.y;
+    updateHUD(); saveGame(); updateContinueButton();
+    if (!useSave) toast('NEON VICE: город 18000×18000! U — Армия 42, E — пасхалки, H — Падж, V — 3D', COLORS.amber);
+  });
+}
+function bindUI() {
+  bindTap('startNewBtn', () => {
+    resetRuntimeState(false);
+    $('titleScreen').classList.add('hidden'); $('modeSelectScreen').classList.remove('hidden');
+    setState('modesel'); startModePreviews(); updateModeButtons();
+    if (threeAvailable) warmThree();
+  });
+  bindTap('modeBackBtn', () => { $('modeSelectScreen').classList.add('hidden'); $('titleScreen').classList.remove('hidden'); setState('title'); });
+  bindTap('pick2DCard', () => enterGameWithMode('2d', false));
+  bindTap('pick3DCard', () => { if (!threeAvailable) { toast('3D недоступен', COLORS.amber); return; } enterGameWithMode('3d', false); });
+  bindTap('continueBtn', () => { const s = loadSave(); resetRuntimeState(true); enterGameWithMode((s && s.mode === '3d' && threeAvailable) ? '3d' : '2d', true); });
+  bindTap('muteBtn', toggleMute); bindTap('pauseIconBtn', togglePause);
+  bindTap('seg2DBtn', () => setMode('2d', true)); bindTap('seg3DBtn', () => setMode('3d', true));
+  bindTap('resumeBtn', togglePause);
+  bindTap('restartMissionBtn', () => { if (player.activeMission) { const id = player.activeMission.id; togglePause(); window._startMission(id); } else toast('Нет активной миссии', COLORS.amber); });
+  bindTap('toTitleBtn', () => {
+    saveGame(); if (game.phase === 'pause') { $('pauseScreen').classList.add('hidden'); }
+    exitPointerLock(); clearInputs(); E.stopRace(true); cancelSpeech();
+    setState('title'); $('hud').classList.add('hidden'); $('titleScreen').classList.remove('hidden'); $('modeSelectScreen').classList.add('hidden');
+    renderer3D.setActive(false); renderer2D.setActive(true); updateContinueButton();
+  });
+  bindTap('bannerBtn', hideBanner);
+  bindTap('wheelClose', closeWeaponWheel);
+  const ww = $('weaponWheel'); if (ww) ww.addEventListener('click', e => { if (e.target === ww) closeWeaponWheel(); });
+  bindTap('photoFilterNone', () => applyPhotoFilter('none')); bindTap('photoFilterNeon', () => applyPhotoFilter('neon'));
+  bindTap('photoFilterNoir', () => applyPhotoFilter('noir')); bindTap('photoFilterSunset', () => applyPhotoFilter('sunset'));
+  bindTap('photoSaveBtn', capturePhotoPNG); bindTap('photoExitBtn', togglePhotoMode);
+  bindTap('selfCheckBtn', () => { const r = runSelfCheck(); console.log('SELFCHECK RESULT', JSON.stringify(r)); });
+  bindTap('turfCollectBtn', () => { E.collectTurfIncome(); buildTurfTab(); });
+  bindTap('godCashBtn', () => { player.money += 1000000; stats.cashEarned += 1000000; playSfx('cash'); toast('+$1 000 000!', COLORS.gold); saveGame(); updateHUD(); });
+  bindTap('godArsenalBtn', () => { E.unlockArsenal(); flags.godAmmo = true; syncGodUI(); saveGame(); });
+  bindTap('spawnPajeroBtn', () => { E.spawnPajeroNear(); toast('Паджерик подан!', COLORS.gold); });
+  bindTap('spawnSportBtn', () => { const p = E.findFreeSpotNear(player.x + 70, player.y + 20, 80, 230); vehicles.push(E.makeVehicle('sport', p.x, p.y, { angle: player.angle })); toast('Спорткар подан!', COLORS.magenta); });
+  bindTap('spawnMotoBtn', () => { const p = E.findFreeSpotNear(player.x + 60, player.y + 20, 80, 230); vehicles.push(E.makeVehicle('moto', p.x, p.y, { angle: player.angle })); toast('Мото подан!', COLORS.cyan); });
+  bindTap('spawnCarBtn', () => {
+    const t = ($('spawnSel') || {}).value || 'sedan'; const p = E.findFreeSpotNear(player.x + 70, player.y + 20, 80, 230);
+    const v = E.makeVehicle(t, p.x, p.y, { angle: player.angle }); if (t === 'pajero') v.isPajero = true; vehicles.push(v);
+    toast('Спавн: ' + ((VEHICLE_TYPES[t] || {}).name || t), COLORS.cyan);
+  });
+  bindTap('armyBtn', () => { E.toggleArmy(); syncGodUI(); });
+  bindTap('waveBtn', () => E.radialWave());
+  bindTap('mechArmyBtn', () => { E.toggleArmy(); syncGodUI(); buildMechList(); });
+  bindTap('mechWaveBtn', () => E.radialWave());
+  bindTap('mechResetBtn', () => { runMech('reset'); });
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    document.querySelectorAll('.tabpage').forEach(p => p.classList.remove('active'));
+    const pg = $('tab-' + b.dataset.tab); if (pg) pg.classList.add('active');
+    const tab = b.dataset.tab;
+    if (tab === 'mech') buildMechList(); if (tab === 'style') buildStyleGrid(); if (tab === 'fit') buildFitGrid();
+    if (tab === 'turf') buildTurfTab(); if (tab === 'map') drawFullMap();
+  }));
+  const qs = $('qualitySel'); if (qs) qs.addEventListener('change', e => { settings.quality = e.target.value; renderer2D.resize(); if (renderer3D.ready) { renderer3D.resize(); renderer3D.applyStyle(); } saveGame(); });
+  const ds = $('diffSel'); if (ds) ds.addEventListener('change', e => { settings.diff = e.target.value; saveGame(); });
+  const vs = $('volSlider'); if (vs) vs.addEventListener('input', e => { settings.vol = parseFloat(e.target.value); updateMasterGain(); saveGame(); });
+  const ct = $('censorTgl'); if (ct) ct.addEventListener('change', e => { settings.censor = e.target.checked; saveGame(); });
+  const vt = $('vibeTgl'); if (vt) vt.addEventListener('change', e => { settings.vibe = e.target.checked; saveGame(); });
+  const gi = $('godImmTgl'); if (gi) gi.addEventListener('change', e => { flags.godImm = e.target.checked; if (e.target.checked) { player.hp = player.maxHp; player.armor = 100; } saveGame(); });
+  const gm = $('godMoneyTgl'); if (gm) gm.addEventListener('change', e => { flags.godMoney = e.target.checked; saveGame(); });
+  const gf = $('godFlyTgl'); if (gf) gf.addEventListener('change', e => { if (e.target.checked !== player.flying) E.toggleFly(); syncGodUI(); saveGame(); });
+  const gl = $('godLaserTgl'); if (gl) gl.addEventListener('change', e => { flags.laserOn = e.target.checked; if (!e.target.checked) { player.laserActive = false; setLaserLoop(false); } else if (!player.laserActive && !player.vehicle) E.toggleLaser(); syncGodUI(); saveGame(); });
+  const ga = $('godAmmoTgl'); if (ga) ga.addEventListener('change', e => { flags.godAmmo = e.target.checked; if (e.target.checked) E.unlockArsenal(); saveGame(); });
+  const gn = $('godNoWantedTgl'); if (gn) gn.addEventListener('change', e => { flags.noWanted = e.target.checked; if (e.target.checked) E.setWanted(0); saveGame(); });
+  const mm = $('memeModeTgl'); if (mm) mm.addEventListener('change', e => { flags.memeMode = e.target.checked; applyMemeMode(); syncGodUI(); saveGame(); });
+  const ms = $('mechSearch'); if (ms) ms.addEventListener('input', buildMechList);
+  const mc = $('mechCat'); if (mc) mc.addEventListener('change', buildMechList);
+  const es = $('exportSaveBtn'); if (es) es.addEventListener('click', () => {
+    try {
+      const blob = new Blob([JSON.stringify(buildSaveObj(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'neon-vice-42-save.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000); toast('Сейв экспортирован!', COLORS.green);
+    } catch (e) { toast('Не удалось экспортировать', COLORS.red); }
+  });
+  const isb = $('importSaveBtn'); const ifi = $('importFileInput');
+  if (isb && ifi) {
+    isb.addEventListener('click', () => ifi.click());
+    ifi.addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = migrateSave(JSON.parse(r.result)); if (!d) throw new Error('bad save');
+          resetRuntimeState(true); applySaveData(d);
+          if (renderer3D.ready) { renderer3D.rebuildCity(); worldDirty = false; renderer3D.rebuildPlayerRig(); renderer3D.syncPedCapacity(); }
+          saveGame(); syncSettingsUI(); applyStyle(); updateHUD(); updateContinueButton();
+          toast('Сейв импортирован!', COLORS.green);
+        } catch (err) { toast('Ошибка JSON', COLORS.red); }
+      };
+      r.readAsText(f); e.target.value = '';
+    });
+  }
+}
+
+/* ============================================================
+   СОБЫТИЯ ИГРЫ (шина)
+   ============================================================ */
+bus.on('wasted', () => { if (game.phase === 'play') triggerWasted(); });
+bus.on('convoyLooted', () => {
+  const md = session.missionData;
+  if (player.activeMissionId === 'm5' && md) { md.looted = (md.looted || 0) + 1; toast(`Конвой ограблен: ${md.looted}/3`, COLORS.gold); }
+});
+bus.on('raceFinished', data => {
+  if (game.phase !== 'play' || !data) return;
+  const tr = TRACKS.find(t => t.id === data.track);
+  showBanner(data.place === 1 ? 'RACE PASSED' : 'RACE FINISHED', 'passed', tr ? tr.name : 'NEON SPRINT', `${data.place} место • Время: ${data.time.toFixed(1)}с • Приз $${data.prize}`, 'ДАЛЕЕ');
+});
+bus.on('raceStarted', () => { timers.slowMo = 0.35; });
+bus.on('bossKilled', c => { if (c && c.bossName) { toast('💀 ' + c.bossName + ' повержен!', COLORS.gold); camera.shake = Math.max(camera.shake || 0, 14); } });
+
+function boot() {
+  try { loadRecords(); } catch (e) { /* ignore */ }
+  const ss = $('spawnSel'); if (ss) ss.innerHTML = Object.keys(VEHICLE_TYPES).map(t => `<option value="${t}">${VEHICLE_TYPES[t].name}</option>`).join('');
+  const mc = $('mechCat'); if (mc) mc.innerHTML = ['Все', ...new Set(MECH.map(m => m.c))].map(c => `<option value="${c}">${c}</option>`).join('');
+  generateWorld(); worldDirty = true;
+  E.spawnTraffic(64); E.spawnPeds(150); E.spawnBaseGuards();
+  camera.x = player.x; camera.y = player.y; camera.zoom = 1;
+  renderer2D.init(); renderer2D.resize(); renderer2D.setActive(true);
+  game.worldTime = DAY_LEN * 0.58; setGameTime(game.worldTime);
+  setText('radioStation', radio.name); setText('radioTicker', radio.ticker);
+  window.__neonEggs = eggsFound;
+  window.__nv = { E, player, vehicles, peds, footCops, army, turfs, session, flags, settings, camera, timers, game, weather, renderer2D, renderer3D, photoCam, input, eggsFound, radar: locations };
+  applyStyle(); updateContinueButton(); updateModeButtons(); syncSettingsUI(); buildMechList(); buildStyleGrid(); buildFitGrid(); buildTurfTab();
+  bindUI(); bindInput();
+  setState('title'); $('hud').classList.add('hidden'); $('titleScreen').classList.remove('hidden'); $('modeSelectScreen').classList.add('hidden');
+  updateHUD();
+  requestAnimationFrame(loop);
+  setTimeout(() => { try { const r = runSelfCheck(); console.log('BOOT SELFCHECK', JSON.stringify({ ok: r.issues.length === 0, issues: r.issues, mech: r.mech, flags: r.flags, peds: r.peds, vehicles: r.vehicles })); } catch (e) { console.warn('selfcheck', e); } }, 900);
+  window.__gameReady = true;
+}
+boot();

@@ -1,0 +1,221 @@
+/* ============================================================
+   КОПЫ, ПЕШИЕ NPC, ВЕРТОЛЁТ, АРМИЯ 42, АВИАУДАР
+   ============================================================ */
+const COP_GUNS = { pistol: [7, 0.75, 430], heavy: [11, 0.9, 460], pump: [14, 1.15, 300], micro: [5, 0.13, 400], ak47: [9, 0.2, 520], m4: [8, 0.17, 520], minigun: [6, 0.08, 560], bat: [16, 0.8, 46], katana: [22, 0.7, 58], knife: [12, 0.55, 42] };
+export function activateHeli() {
+  if (heli.active) return;
+  heli.active = true; heli.hp = 260; heli.angle = rnd(0, TAU); heli.x = clamp(player.x + rnd(-420, 420), 300, WORLD_W - 300); heli.y = clamp(player.y - 380, 300, WORLD_H - 300); heli.shootCd = 1.2;
+  toast('🚁 ПОЛИЦЕЙСКИЙ ВЕРТОЛЁТ В НЕБЕ!', COLORS.red); playSfx('heli');
+}
+export function updateCops(dt) {
+  if (player.wanted > 0 && !flags.noWanted) {
+    police.spawnCd -= dt; police.footCd -= dt;
+    const copCars = vehicles.filter(v => v.ai === 'cop' && !v.dead).length;
+    const maxCars = 1 + player.wanted * 2;
+    if (police.spawnCd <= 0 && copCars < maxCars) {
+      police.spawnCd = rnd(2.3, 4.2) / (flags.policeBrutal ? 1.5 : 1) / (player.wanted >= 4 ? 1.5 : 1);
+      const sp = randomRoadSpot(650, 1150); const car = spawnCopCar(sp.x, sp.y, { angle: sp.angle }); car.baseSpeed = 250 + player.wanted * 32; car.speed = 120; car.ai = 'cop';
+    }
+    const footN = footCops.filter(c => c.faction === 'cop' && !c.dead).length;
+    if (player.wanted >= 2 && police.footCd <= 0 && footN < player.wanted + 1) {
+      police.footCd = rnd(3.5, 6) / (flags.policeBrutal ? 1.5 : 1);
+      const sp = randomRoadSpot(320, 720); const c = spawnFootCop(sp.x, sp.y, { faction: 'cop', type: 'cop', gun: player.wanted >= 3 && Math.random() < 0.45 ? 'pump' : 'pistol' }); c.aggro = true;
+    }
+    if ((player.wanted >= 4 || flags.heliAlways) && !heli.active) activateHeli();
+    // побег от копов
+    let seen = false;
+    for (const c of footCops) { if (!c.dead && c.faction === 'cop' && dist(c.x, c.y, player.x, player.y) < 620) { seen = true; break; } }
+    if (!seen) for (const v of vehicles) { if (!v.dead && v.ai === 'cop' && dist(v.x, v.y, player.x, player.y) < 640) { seen = true; break; } }
+    if (seen) { player.escapeTimer = 0; police.searchT = 0; }
+    else {
+      player.escapeTimer += dt; police.searchT += dt;
+      if (player.escapeTimer > 5.5) {
+        player.heat = Math.max(0, player.heat - dt * 0.17);
+        const w = player.heat >= 4.7 ? 5 : player.heat >= 3.5 ? 4 : player.heat >= 2.4 ? 3 : player.heat >= 1.4 ? 2 : player.heat >= 0.55 ? 1 : 0;
+        if (w < player.wanted) { player.wanted = w; bus.emit('wantedChanged', w); if (w === 0) { toast('Розыск снят. Красавчик!', COLORS.green); player.escapeTimer = 0; } }
+      }
+    }
+    if (flags.sirenOff) setSiren(false, 0); else setSiren(true, clamp(player.wanted / 5, 0.3, 1));
+  } else {
+    setSiren(false, 0); police.spawnCd = 0.8; police.footCd = 2.5;
+    if (!flags.heliAlways) heli.active = false;
+    else if (!heli.active) activateHeli();
+  }
+}
+export function updateHeli(dt) {
+  if (!heli.active) return;
+  heli.rotor += dt * 26; heli.angle = Math.atan2(player.y - heli.y, player.x - heli.x);
+  const tx = player.x - Math.cos(heli.angle) * 130, ty = player.y - Math.sin(heli.angle) * 130;
+  heli.x += (tx - heli.x) * Math.min(1, dt * 1.1) + Math.cos(heli.angle + Math.PI / 2) * dt * 60;
+  heli.y += (ty - heli.y) * Math.min(1, dt * 1.1) + Math.sin(heli.angle + Math.PI / 2) * dt * 60;
+  const d = dist(heli.x, heli.y, player.x, player.y);
+  if (flags.heliShoots || player.wanted >= 5 || flags.heliAlways) {
+    heli.shootCd -= dt;
+    if (heli.shootCd <= 0 && d < 640) {
+      heli.shootCd = 0.2;
+      const a = Math.atan2(player.y + rnd(-70, 70) - heli.y, player.x + rnd(-70, 70) - heli.x);
+      spawnBullet(heli.x + Math.cos(a) * 26, heli.y + Math.sin(a) * 26, a, 8, { owner: 'enemy', speed: 1150, life: 0.72, color: '#ff4863' });
+    }
+  }
+  if (d < 320) { timers.heliBlind = Math.max(timers.heliBlind || 0, 0.12); if (heli.blindT <= 0) { heli.blindT = 1.2; playSfx('heli'); } }
+  heli.blindT = Math.max(0, heli.blindT - dt);
+}
+export function updateFootCops(dt) {
+  const px = player.x, py = player.y;
+  for (let i = footCops.length - 1; i >= 0; i--) {
+    const c = footCops[i];
+    if (c.dead) { c.deadT += dt; if (c.deadT > 28 && c.faction !== 'boss') footCops.splice(i, 1); continue; }
+    c.hitT = Math.max(0, c.hitT - dt); c.stunT = Math.max(0, c.stunT - dt);
+    if (c.life) { c.life -= dt; if (c.life <= 0) { footCops.splice(i, 1); continue; } }
+    c.chatT -= dt; if (c.chatT <= 0) { c.chatT = rnd(6, 15); if (dist(c.x, c.y, px, py) < 460 && flags.npcReactions) { const lines = c.ally ? ['За 42!', 'Прикрой, братуха!', 'Сюда-а-а!'] : c.faction === 'army' ? ['Куда прёрёшь? Тут ВЧ 42042!', 'Стой! Стрелять буду!', 'Смирно!'] : c.faction === 'cop' ? ['Стоять! Полиция!', 'Руки за голову!', 'НАРЯД 42!'] : c.faction === 'gang' ? ['Сюда-а-а!', 'Это наша тема!', 'Чиназес!'] : c.faction === 'arena' ? ['На арене! На арене!', 'SLAY 42!'] : ['42 — ЭТО БАЗА', 'Ты чё, ботик?', 'Окак…']; bubble(c.x, c.y, pick(lines), c.ally ? 'gold' : 'red', 2, 36); } }
+    if (c.stunT > 0) { c.walkPhase += dt * 2; if (Math.random() < dt * 6) spawnParticle(c.x + rnd(-10, 10), c.y + rnd(-10, 10), rnd(-30, 30), rnd(-40, -10), 0.25, '#19e6ff', 3, { glow: true }); continue; }
+    // определение вражды
+    if (c.faction === 'army' && !c.aggro) { if (player.activeMission === 'm4' || player.activeMission === 'm7' || dist(px, py, 14400, 9000) < 540 || player.wanted >= 4) c.aggro = true; }
+    if (c.faction === 'arena' && !c.aggro) { if (player.activeMission === 'm3' || dist(px, py, 7200, 9000) < 580) c.aggro = true; }
+    if (c.faction === 'cop' && player.wanted <= 0 && !c.boss) c.aggro = false;
+
+    let tx = px, ty = py, hostileToTarget = isHostileToPlayer(c);
+    if (c.ally) {
+      // союзник идёт за игроком и стреляет по врагам
+      let best = null, bd = 520;
+      for (const o of footCops) { if (o === c || o.dead || !isHostileToPlayer(o)) continue; const d = dist(c.x, c.y, o.x, o.y); if (d < bd) { bd = d; best = o; } }
+      if (best) { tx = best.x; ty = best.y; c.shootT = 0.2; }
+      else { const d = dist(c.x, c.y, px, py); if (d > 160) { const a = Math.atan2(py - c.y, px - c.x) + (i % 2 ? 0.4 : -0.4); tx = px + Math.cos(a) * 150; ty = py + Math.sin(a) * 150; } else { tx = c.x; ty = c.y; } }
+    } else if (!hostileToTarget) {
+      // нейтральный: патрулирует около поста
+      const d = dist(c.x, c.y, c.postX, c.postY);
+      if (d > 40) { tx = c.postX; ty = c.postY; } else if (Math.random() < dt * 0.4) { c.postX = clamp(c.x + rnd(-90, 90), 100, WORLD_W - 100); c.postY = clamp(c.y + rnd(-90, 90), 100, WORLD_H - 100); }
+      else { tx = c.x; ty = c.y; }
+      c.walkPhase += dt * 3;
+    }
+    if (tx !== c.x || ty !== c.y) {
+      const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy);
+      const isFriendly = c.ally;
+      const pref = c.faction === 'cop' ? 150 : c.faction === 'boss' ? (c.boss === 'terminator' ? 220 : 170) : c.ally ? 0 : ['bat', 'katana', 'knife'].includes(c.gun) ? 30 : 120;
+      const wantsMove = isFriendly ? d > 26 : (hostileToTarget ? d > pref : d > 30);
+      if (wantsMove) {
+        const sp = (c.speed || 118) * (c.ally ? 1.1 : 1) * (flags.panicAll && c.faction === 'cop' ? 1 : 1);
+        const a = Math.atan2(dy, dx); c.angle = a; c.x += Math.cos(a) * sp * dt; c.y += Math.sin(a) * sp * dt; c.walkPhase += dt * (sp / 9);
+      } else if (hostileToTarget) { c.angle = Math.atan2(py - c.y, px - c.x); c.walkPhase += dt * 2; }
+    }
+    pushOutOfBuildings(c, 10 * c.scale); c.x = clamp(c.x, 60, WORLD_W - 60); c.y = clamp(c.y, 60, WORLD_H - 60);
+    // стрельба / ближний бой
+    const distP = dist(c.x, c.y, px, py);
+    const gun = COP_GUNS[c.gun] || COP_GUNS.pistol;
+    const canFight = c.ally || hostileToTarget;
+    if (canFight) {
+      c.shootCd -= dt;
+      if (c.ally && !footCops.some(o => !o.dead && isHostileToPlayer(o) && dist(c.x, c.y, o.x, o.y) < 540)) c.shootCd = Math.max(c.shootCd, 0.15);
+      else if (c.shootCd <= 0 && distP < gun[2] * (c.faction === 'cop' ? 1 : 1)) {
+        const burst = c.gun === 'micro' || c.gun === 'ak47' || c.gun === 'm4' || c.gun === 'minigun' || c.gun === 'pump';
+        c.burst = (c.burst || 0) + 1;
+        c.shootCd = gun[1] * (burst && c.burst % (c.gun === 'pump' ? 1 : 4) !== 0 ? 1 : (c.gun === 'micro' ? 1.5 : 1.1)) * (c.boss ? 0.75 : 1);
+        if (gun[2] < 70) {
+          if (distP < 42 * c.scale + 12) { if (c.ally) { let b = null, bd = 60; for (const o of footCops) if (isHostileToPlayer(o) && dist(c.x, c.y, o.x, o.y) < bd) { bd = dist(c.x, c.y, o.x, o.y); b = o; } if (b) damageFootCop(b, gun[0] * (flags.armyElite ? 2 : 1), 'ally'); } else { damagePlayer(gun[0], 0, 'melee'); playSfx('punch'); } }
+        } else {
+          const jitter = c.ally ? 0.05 : (c.boss ? 0.06 : rnd(0.08, 0.17));
+          let a = c.ally ? Math.atan2(ty - c.y, tx - c.x) : Math.atan2(py - c.y, px - c.x);
+          a += rnd(-jitter, jitter);
+          if (c.ally) { const tgt = footCops.find(o => !o.dead && isHostileToPlayer(o) && dist(c.x, c.y, o.x, o.y) < 540); if (tgt) a = Math.atan2(tgt.y - c.y, tgt.x - c.x) + rnd(-0.08, 0.08); else continue; }
+          const dmg = gun[0] * (c.boss === 'terminator' ? 1.2 : 1) * (c.ally ? (flags.armyElite ? 1.6 : 1) : 1);
+          spawnBullet(c.x + Math.cos(a) * 24, c.y + Math.sin(a) * 24, a, dmg, { owner: c.ally ? 'ally' : 'enemy', speed: c.ally ? 1400 : 1050, life: 0.72, color: c.ally ? '#ffd83d' : '#ff4863' });
+          if (Math.random() < 0.4) playSfx(c.ally ? 'shoot_gun' : 'shoot_enemy');
+          for (let k = 0; k < 2; k++) spawnParticle(c.x + Math.cos(a) * 28, c.y + Math.sin(a) * 28, Math.cos(a) * rnd(40, 120) + rnd(-30, 30), Math.sin(a) * rnd(40, 120) + rnd(-30, 30), 0.12, '#ffd166', 4, { glow: true });
+        }
+      }
+      if (c.boss === 'terminator') {
+        c.summonCd -= dt;
+        if (c.summonCd <= 0) { c.summonCd = 7.5; bubble(c.x, c.y, 'Ко мне, братухи! 42!', 'red', 2, 60); for (let k = 0; k < 2; k++) { const nc = spawnFootCop(clamp(c.x + rnd(-90, 90), 100, WORLD_W - 100), clamp(c.y + rnd(-90, 90), 100, WORLD_H - 100), { type: 'soldier', faction: 'army', gun: 'ak47', aggro: true }); nc.hp = nc.maxHp = 130; } }
+        if (c.grenadeCd > 0) { c.grenadeCd -= dt; if (c.grenadeCd <= 0 && distP < 480) { c.grenadeCd = rnd(3.5, 5.5); spawnProjectile('grenade', c.x, c.y, Math.atan2(py - c.y, px - c.x) + rnd(-0.1, 0.1), 0.9, { owner: 'enemy', dmg: 80 }); bubble(c.x, c.y, 'Граната с сюрпризом!', 'red', 1.6, 50); } }
+      }
+    }
+  }
+}
+export function spawnBaseGuards() {
+  const spots = [[13820, 8720], [14960, 8720], [13820, 9300], [14980, 9320], [14400, 9790], [13400, 8450], [13400, 9550], [14400, 8250]];
+  spots.forEach((s, i) => { const c = spawnFootCop(s[0], s[1], { type: 'soldier', faction: 'army', gun: i % 3 === 0 ? 'pump' : i % 4 === 0 ? 'm4' : 'ak47', aggro: false }); c.postX = s[0]; c.postY = s[1]; });
+  const arena = [[7060, 9260], [7350, 9320], [7440, 9040]];
+  arena.forEach((s, i) => { const c = spawnFootCop(s[0], s[1], { type: 'gladiator', aggro: false, gun: i === 0 ? 'katana' : i === 1 ? 'pump' : 'bat' }); c.postX = s[0]; c.postY = s[1]; });
+  // военная техника на базе и полигоне (можно угнать!)
+  [['btr', 13950, 9180, 0.4], ['uaz', 14650, 8680, -0.5], ['tank', 14150, 12450, 0.5], ['uaz', 14700, 12780, -0.35], ['uaz', 6950, 8800, 0.2]].forEach(([type, x, y, a]) => { const v = makeVehicle(type, x, y, { ai: 'parked', baseSpeed: 0, angle: a }); v.painted = true; });
+}
+export function updateArmy(dt) {
+  if (!flags.armyActive) { if (army.length) army.length = 0; return; }
+  if (army.length !== 42) {
+    army.length = 0;
+    for (let i = 0; i < 42; i++) {
+      const ring = Math.floor(i / 7), slot = i % 7, ang = slot / 7 * TAU + ring * 0.42;
+      const r = flags.armyTight ? 70 + ring * 34 : 86 + ring * 46;
+      army.push({ id: i, x: player.x + Math.cos(ang) * r, y: player.y + Math.sin(ang) * r, angle: ang + Math.PI, phase: rnd(0, 6), walkPhase: rnd(0, 6), shootCd: rnd(0.2, 1.3), slot, ring, chatT: rnd(3, 14) });
+    }
+  }
+  const speed = flags.armyFast ? 250 : 155;
+  let enemiesAlive = 0;
+  for (const a of army) {
+    const ring = a.ring, slot = a.slot; const baseAng = player.angle + Math.PI + (slot - 3) * 0.17 + (ring % 2 ? 0.08 : -0.08);
+    const gap = flags.armyTight ? 34 : 46; const tx = player.x + Math.cos(baseAng) * (62 + ring * gap), ty = player.y + Math.sin(baseAng) * (62 + ring * gap);
+    const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
+    if (d > 16) { const aN = Math.atan2(dy, dx); a.angle = aN; const sp = Math.min(speed, d * 4.5); a.x += Math.cos(aN) * sp * dt; a.y += Math.sin(aN) * sp * dt; a.walkPhase += dt * (sp / 8); }
+    else { a.angle = player.angle; a.walkPhase += dt * 2.2; }
+    pushOutOfBuildings(a, 8); a.x = clamp(a.x, 60, WORLD_W - 60); a.y = clamp(a.y, 60, WORLD_H - 60);
+    a.chatT -= dt; if (a.chatT <= 0) { a.chatT = rnd(4, 11); if (flags.armyChant && dist(a.x, a.y, player.x, player.y) < 760 && Math.random() < 0.55) bubble(a.x, a.y, pick(['42!', 'РАЗ-ДВА!', 'СЛУЖУ 42!', 'БРАТУХИ, ВПЕРЁД!', 'ЗА ПАДЖЕРИК!', 'ОКАК!']), 'gold', 1.8, 34); }
+    if (flags.armyAttack) {
+      a.shootCd -= dt; if (a.shootCd > 0) continue;
+      let best = null, bd = 480;
+      for (const c of footCops) { if (c.dead || !isHostileToPlayer(c)) continue; const dd = dist(a.x, a.y, c.x, c.y); if (dd < bd) { bd = dd; best = c; } }
+      let bestV = null, bvd = 420;
+      for (const v of vehicles) { if (v.dead || v.removed || v.ally) continue; if (v.ai !== 'cop' && !v.convoy && !v.isBoss) continue; if (v.ai === 'convoy' && v.disabled) continue; const dd = dist(a.x, a.y, v.x, v.y); if (dd < bvd) { bvd = dd; bestV = v; } }
+      if (best || bestV) {
+        a.shootCd = rnd(0.18, 0.34) / (flags.armyElite ? 1.8 : 1);
+        const tgt = best && (!bestV || bd < bvd) ? best : bestV; const ang = Math.atan2(tgt.y - a.y, tgt.x - a.x) + rnd(-0.1, 0.1);
+        spawnBullet(a.x + Math.cos(ang) * 22, a.y + Math.sin(ang) * 22, ang, (best ? 22 : 26) * (flags.armyElite ? 2 : 1), { owner: 'army42', speed: 1350, life: 0.5, color: flags.armyGold ? '#ffd83d' : '#43e08a' });
+        if (Math.random() < 0.5) playSfx('shoot_gun');
+        burst(a.x + Math.cos(ang) * 24, a.y + Math.sin(ang) * 24, 2, flags.armyGold ? '#ffd83d' : '#43e08a', 120, 0.12, 4, { glow: true });
+      } else a.shootCd = 0.2;
+    }
+  }
+}
+export function toggleArmy(force) {
+  const on = force === undefined ? !flags.armyActive : !!force;
+  if (on === flags.armyActive) { if (on && army.length === 0) updateArmy(0); return on; }
+  flags.armyActive = on;
+  if (on) {
+    army.length = 0; updateArmy(0);
+    toast('🪖 АРМИЯ 42 ПРИЗВАНА! 42 БРАТУХИ В СТРОЮ!', COLORS.gold);
+    bubble(player.x, player.y, 'СКАН 42! РАЗ-ДВА, ЛЕВОЙ!', 'gold', 2.8, 60); playSfx('chant');
+    for (let i = 0; i < 10; i++) burst(player.x + rnd(-150, 150), player.y + rnd(-150, 150), 5, ['#ffd83d', '#43e08a', '#ff2e88'], 200, 0.8, 5, { glow: true });
+  } else { army.length = 0; toast('Армия 42 распущена. Отдыхайте, братухи.', COLORS.amber); }
+  return on;
+}
+export function airstrike(x = player.x, y = player.y) {
+  if (timers.airstrikeCd > 0 && !flags.airstrikeFast) { toast(`✈️ Авиаудар перезаряжается: ${timers.airstrikeCd.toFixed(1)} с`, COLORS.amber); return false; }
+  timers.airstrikeCd = flags.airstrikeFast ? 2 : 24; stats.airstrikes++;
+  const ang = player.aimAngle ?? player.angle;
+  for (let i = 0; i < 6; i++) {
+    const a = ang + rnd(-0.55, 0.55), r = rnd(40, 320);
+    airstrikes.push({ x: clamp(x + Math.cos(a) * r, 80, WORLD_W - 80), y: clamp(y + Math.sin(a) * r, 80, WORLD_H - 80), delay: 0.55 + i * 0.18, radius: rnd(115, 165), dmg: 230, t: 0, exploded: false, seed: Math.random() * 100 });
+  }
+  toast('✈️ АВИАУДАР! СЮДА-А-А! (N)', COLORS.orange); bubble(player.x, player.y, 'Сюда-а-а!', 'red', 1.8, 52); playSfx('jet'); return true;
+}
+export function updateAirstrikes(dt) {
+  for (let i = airstrikes.length - 1; i >= 0; i--) {
+    const s = airstrikes[i]; s.t += dt;
+    if (!s.exploded) {
+      s.delay -= dt;
+      if (s.delay <= 0) {
+        s.exploded = true; explode(s.x, s.y, s.radius, s.dmg, 'ally', { color: '#ff8a3d', silentBuildings: false });
+        addFire(s.x + rnd(-30, 30), s.y + rnd(-30, 30), 46, 3.5);
+        if (Math.abs(s.x - player.x) < s.radius * 0.8 && Math.abs(s.y - player.y) < s.radius * 0.8) damagePlayer(15, 0, 'airstrike');
+      }
+    } else if (s.t > s.delay + 1.8) airstrikes.splice(i, 1);
+    else if (s.t > s.delay + 0.6) airstrikes.splice(i, 1);
+  }
+}
+export function callReinforcements() {
+  if (timers.reinforceCd > 0 && !flags.reinforceFast) { toast(`🪖 Подкрепление перезаряжается: ${timers.reinforceCd.toFixed(1)} с`, COLORS.amber); return false; }
+  timers.reinforceCd = flags.reinforceFast ? 3 : 28; stats.reinforcements++;
+  for (let i = 0; i < 4; i++) { const a = rnd(0, TAU), r = rnd(70, 150); const c = spawnFootCop(clamp(player.x + Math.cos(a) * r, 80, WORLD_W - 80), clamp(player.y + Math.sin(a) * r, 80, WORLD_H - 80), { ally: true, life: 110 }); c.ally = true; c.faction = 'ally'; c.type = 'soldier'; c.gun = pick(['ak47', 'm4']); c.hp = c.maxHp = 140; bubble(c.x, c.y, pick(['Братуха на связи!', 'За 42!', 'Прикрой, родной!']), 'gold', 2, 40); }
+  const p = findFreeSpotNear(player.x, player.y, 130, 200); const v = makeVehicle('uaz', p.x, p.y, { ai: 'parked', angle: player.angle, hp: 460 }); v.ally = true; v.life = 110; v.color = '#5f8f5f'; v.shotCd = 1;
+  toast('🪖 ПОДКРЕПЛЕНИЕ 42 ПРИБЫЛО! УАЗ С ПУЛЕМЁТОМ ЖДЁТ.', COLORS.gold); bubble(player.x, player.y, 'Свои на связи!', 'gold', 2.2, 50); playSfx('chant');
+  return true;
+}

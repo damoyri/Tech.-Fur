@@ -1,0 +1,237 @@
+/* js/main.js — NEON VICE: Sunset Heist — ULTIMATE 42 v4.1
+   Точка входа: UI, ввод, миссии, диалоги, пауза/механики, петля. */
+import {
+  WORLD_W, WORLD_H, ROAD_COORDS, DAY_LEN, FIXED_DT, S3, MAX_PEDS, COLORS, VEHICLE_TYPES, WEAPONS, WCATS, QUICK, OUTFITS,
+  BAR_DRINKS, RADIO, MISSIONS, STYLES, TRACKS, TURF_DEF, EGGS, EGG_IDS, DEFAULT_FLAGS, MECH,
+  clamp, lerp, fin, rnd, pick, dist, fmt, bus, toast, bubble, sfx, memePop, killAdd,
+  settings, stats, records, flags, resetFlags, loadRecords, saveRecords, game, weather, timers, police, beat, heli, camera, photoCam, input, session,
+  eggsFound, player, resetPlayerRuntime, vehicles, peds, cops, footCops, roadblocks, army, bullets, projectiles, particles, decals, shells, slashes,
+  fires, shockwaves, skidMarks, tracers, airstrikes, turfs, resetTurfs,
+  getActiveWeapon, weaponById, migrateSave, buildSaveObj, saveGame, loadSave, applySaveData
+} from './state.js';
+import {
+  buildings, locations, lamps, trees, boards, checkpoints, WATER, districtAt, districtById, clockStr, setGameTime, generateWorld,
+  surfaceAt, locationAt, isRoad, pushOutOfBuildings
+} from './map.js';
+import * as E from './entities.js';
+import { radio, initAudio, updateMasterGain, setEngine, setSiren, setRain, setLaserLoop, playSfx, tickMusic, cycleRadio, setRadio } from './audio.js';
+import { renderer2D } from './render2d.js';
+import { renderer3D } from './render3d.js';
+
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const ARMY_N = 42;
+const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const getCanvas2D = () => renderer2D.canvas || $('gameCanvas');
+const getCanvas3D = () => $('threeCanvas');
+let RDT = FIXED_DT;
+let hudAcc = 0, pruneT = 0, lastFxClass = null, keySeq = '', prevFireHeld = false, previewRaf = 0;
+let switchT = 0, wipeT = 0;
+const lastHud = { stars: '', pb: '', mh: '', money: '', district: '', clock: '', weapon: '' };
+const bubblePool = [];
+const bubbles = [];
+
+/* ============================================================
+   ВСПОМОГАТЕЛЬНОЕ: DOM, ВСПЛЫВАШКИ, ТОСТЫ, ЛЕНТА
+   ============================================================ */
+function setText(id, v) { const el = $(id); if (el && el.textContent !== String(v)) el.textContent = v; }
+function setState(phase) { game.phase = phase; }
+
+function pushBubbleDOM(b) {
+  const layer = $('bubbleLayer'); if (!layer) return;
+  let el = bubblePool.pop();
+  if (!el) { el = document.createElement('div'); layer.appendChild(el); }
+  el.className = 'bubble' + (b.cls ? ' ' + b.cls : '');
+  el.textContent = b.text;
+  el.style.display = 'block'; el.style.opacity = '1';
+  const o = { x: b.x, y: b.y, ttl: b.ttl ?? 2.2, max: b.ttl ?? 2.2, z: b.z || 0, el, vy: 0, sx: -999, sy: -999 };
+  bubbles.push(o);
+  if (bubbles.length > 44) { const old = bubbles.shift(); recycleBubble(old); }
+}
+function recycleBubble(o) { if (!o || !o.el) return; o.el.style.display = 'none'; bubblePool.push(o.el); o.dead = true; }
+function clearBubbles() { for (const b of bubbles) recycleBubble(b); bubbles.length = 0; if ($('bubbleLayer')) $('bubbleLayer').innerHTML = ''; bubblePool.length = 0; }
+
+function updateBubblesDOM(dt) {
+  if (!bubbles.length) return;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const cam3 = (game.mode === '3d' && renderer3D.ready) ? renderer3D.camera : null;
+  const tmp = cam3 ? cam3.position.clone() : null;
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i];
+    b.ttl -= dt;
+    if (b.ttl <= 0) { recycleBubble(b); bubbles.splice(i, 1); continue; }
+    let sx, sy, vis = true;
+    if (cam3) {
+      tmp.set(b.x * S3, 2.3 + b.z * 0.06, b.y * S3).project(cam3);
+      sx = (tmp.x * 0.5 + 0.5) * vw; sy = (-tmp.y * 0.5 + 0.5) * vh; vis = tmp.z < 1 && tmp.z > -1;
+    } else {
+      const p = renderer2D.worldToScreen(b.x, b.y - b.z * 0.5);
+      sx = p.x; sy = p.y;
+    }
+    const k = clamp(b.ttl / Math.min(0.5, b.max), 0, 1);
+    if (vis && Math.abs(sx - b.sx) + Math.abs(sy - b.sy) > 0.25) {
+      b.sx = sx; b.sy = sy; b.el.style.left = sx.toFixed(1) + 'px'; b.el.style.top = sy.toFixed(1) + 'px';
+    }
+    b.el.style.opacity = (0.15 + 0.85 * k).toFixed(2);
+    b.el.style.display = vis ? 'block' : 'none';
+  }
+}
+
+let lastMemeAt = 0;
+bus.on('bubble', b => pushBubbleDOM(b));
+bus.on('toast', ({ text, color }) => {
+  const a = $('toastArea'); if (!a) return;
+  const el = document.createElement('div'); el.className = 'toast'; el.style.borderLeftColor = color || COLORS.cyan; el.textContent = text;
+  a.appendChild(el); while (a.children.length > 4) a.removeChild(a.firstChild);
+  setTimeout(() => { el.style.transition = 'opacity .25s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 260); }, 2400);
+});
+bus.on('kill', text => {
+  const k = $('killfeed'); if (!k) return;
+  const el = document.createElement('div'); el.className = 'kill'; el.textContent = text;
+  k.appendChild(el); while (k.children.length > 6) k.removeChild(k.firstChild);
+  setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 420); }, 2900);
+});
+bus.on('meme', text => {
+  const el = $('memePop'); if (!el) return;
+  el.textContent = text; el.classList.add('on'); lastMemeAt = performance.now();
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1500);
+});
+
+/* ============================================================
+   ГОЛОС (лёгкий TTS, не критичен для геймплея)
+   ============================================================ */
+let voices = [];
+function loadVoices() { try { voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; } catch (e) { voices = []; } }
+if (typeof window !== 'undefined' && window.speechSynthesis) { loadVoices(); try { window.speechSynthesis.onvoiceschanged = loadVoices; } catch (e) { /* ignore */ } }
+const sayLast = {};
+function say(text, o = {}) {
+  try {
+    if (settings.muted || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+    const now = performance.now(); const key = o.key || 'default';
+    if (!o.priority && now - (sayLast[key] || 0) < (o.gap || 2500)) return;
+    sayLast[key] = now;
+    const u = new SpeechSynthesisUtterance(String(text).replace(/[^\p{L}\p{N} ,.!?—-]/gu, ' '));
+    u.lang = 'ru-RU'; u.pitch = o.pitch ?? 1; u.rate = o.rate ?? 1.05; u.volume = clamp(settings.vol, 0, 1) * 0.9;
+    const v = voices.find(x => /^ru/i.test(x.lang)); if (v) u.voice = v;
+    window.speechSynthesis.speak(u);
+  } catch (e) { /* ignore */ }
+}
+function cancelSpeech() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+
+/* ============================================================
+   HUD
+   ============================================================ */
+function turfAt(x, y) {
+  let best = null, bd = 1e9;
+  for (const t of turfs) { const d = Math.hypot(t.x - x, t.y - y); if (d < t.r && d < bd) { bd = d; best = t; } }
+  return best;
+}
+function racePlace(race) {
+  let place = 1;
+  for (const r of race.rivals) { if (r.finished || (r.wpIdx || 0) > (race.next || 0)) place++; }
+  return Math.min(place, race.rivals.length + 1);
+}
+function drawSpeedo() {
+  const cv = $('speedo'); if (!cv) return;
+  const c = cv.getContext('2d'); const W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
+  const v = player.vehicle;
+  const kmh = v ? Math.round(Math.abs(v.speed) * 0.42) : (player.flying ? Math.round(Math.hypot(player.vz || 0, player.flying ? 300 : 0) * 0.36) : 0);
+  const max = 260;
+  c.save();
+  c.fillStyle = 'rgba(12,7,28,.72)'; c.beginPath(); c.roundRect ? c.roundRect(4, 10, W - 8, H - 16, 12) : c.rect(4, 10, W - 8, H - 16); c.fill();
+  c.strokeStyle = 'rgba(25,230,255,.35)'; c.lineWidth = 1.5; c.stroke();
+  const cx = W / 2, cy = H - 22, rr0 = 46;
+  c.lineWidth = 7; c.lineCap = 'round';
+  c.strokeStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.arc(cx, cy, rr0, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
+  const k = clamp(kmh / max, 0, 1);
+  const gr = c.createLinearGradient(cx - rr0, 0, cx + rr0, 0); gr.addColorStop(0, '#19e6ff'); gr.addColorStop(0.6, '#ffd83d'); gr.addColorStop(1, '#ff2e88');
+  c.strokeStyle = gr; c.beginPath(); c.arc(cx, cy, rr0, Math.PI * 1.08, Math.PI * (1.08 + 0.84 * k)); c.stroke();
+  const na = Math.PI * (1.08 + 0.84 * k);
+  c.strokeStyle = '#fff7ff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(na) * (rr0 - 9), cy + Math.sin(na) * (rr0 - 9)); c.stroke();
+  c.fillStyle = '#ff2e88'; c.beginPath(); c.arc(cx, cy, 5, 0, TAU); c.fill();
+  c.fillStyle = '#fff7ff'; c.font = "700 24px Righteous, Rajdhani, sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(String(kmh), cx, cy - 23);
+  c.fillStyle = 'rgba(255,230,170,.85)'; c.font = "700 10px Rajdhani, sans-serif"; c.fillText(v ? (VEHICLE_TYPES[v.type] ? VEHICLE_TYPES[v.type].name.toUpperCase() : 'АВТО') : (player.flying ? 'ПОЛЁТ' : 'ПЕШКОМ'), cx, cy - 4);
+  if (v) { c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(14, H - 9, W - 28, 3); c.fillStyle = v.fuel < 20 ? '#ff4863' : '#43e08a'; c.fillRect(14, H - 9, (W - 28) * clamp((v.fuel ?? 100) / 100, 0, 1), 3); }
+  c.restore();
+}
+
+function updateHUD() {
+  setText('moneyTxt', '$' + Math.round(player.money).toLocaleString('ru-RU'));
+  const hp = clamp(player.hp / player.maxHp * 100, 0, 100) + '%'; if ($('hpBar').style.width !== hp) $('hpBar').style.width = hp;
+  const ar = clamp(player.armor / 100 * 100, 0, 100) + '%'; if ($('arBar').style.width !== ar) $('arBar').style.width = ar;
+  const stb = clamp(player.stamina / player.maxStamina * 100, 0, 100) + '%'; if ($('stBar').style.width !== stb) $('stBar').style.width = stb;
+  const w = getActiveWeapon();
+  const wtxt = w.kind === 'melee' ? w.name.toUpperCase() : w.kind === 'throw' ? `${w.name} • ${flags.godAmmo ? '∞' : (player.mag[w.id] || player.ammo[w.id] || 0)}` : `${w.name.toUpperCase()} • ${flags.godAmmo ? '∞' : (player.mag[w.id] || 0) + '/' + (player.ammo[w.id] || 0)}`;
+  if (lastHud.weapon !== wtxt) { lastHud.weapon = wtxt; setText('weaponTxt', wtxt); $('weaponTxt').style.color = w.gold ? COLORS.gold : ''; }
+  $('vipBadge').style.display = player.vip ? 'inline-block' : 'none';
+  $('godBadge').style.display = (flags.godImm || flags.godMoney || flags.godAmmo || player.flying || flags.laserOn) ? 'inline-block' : 'none';
+  $('armyBadge').style.display = flags.armyActive ? 'inline-block' : 'none';
+  $('btBadge').style.display = timers.btTimer > 0 ? 'inline-block' : 'none';
+  const dist = districtAt(player.x, player.y);
+  if (lastHud.district !== dist.name) { lastHud.district = dist.name; setText('districtTxt', dist.name); }
+  const stars = player.wanted | 0;
+  if (lastHud.stars !== stars) {
+    lastHud.stars = stars; let sh = '';
+    for (let i = 1; i <= 5; i++) sh += `<span class="${i <= stars ? 'star-on' : 'star-off'}">★</span>`;
+    $('starsTxt').innerHTML = sh;
+  }
+  const ck = clockStr(); if (lastHud.clock !== ck) { lastHud.clock = ck; setText('clockTxt', ck); }
+  const pb = $('promptBox');
+  if (player.nearInteract && (game.phase === 'play')) {
+    if (lastHud.pb !== player.nearInteract.label) { lastHud.pb = player.nearInteract.label; pb.textContent = player.nearInteract.label; }
+    pb.classList.remove('hidden');
+  } else pb.classList.add('hidden');
+  const mh = $('missionHud'), md = session.missionData;
+  let mt = '';
+  if (session.race) {
+    const race = session.race; const cp = Math.max(0, Math.min(race.next || 0, race.pts.length - 1));
+    mt = `🏁 ${race.track.name}: ${racePlace(race)}/${race.rivals.length + 1} • CP ${cp}/${race.pts.length - 1} • ${(game.time - race.startT).toFixed(1)}с`;
+  } else if (player.activeMission && md) mt = `${player.activeMission.title}: ${md.hint}${md.timer > 0 ? ' • ' + Math.ceil(md.timer) + 'с' : ''}`;
+  else if (session.bouncerGig) mt = `Вышибала: ${session.bouncerGig.kicked}/5 • ${Math.ceil(session.bouncerGig.timer)}с`;
+  else if (session.taxiRace) mt = `Такси: ${Math.ceil(session.taxiRace.timer)}с ($${session.taxiRace.reward})`;
+  else { const t = turfAt(player.x, player.y); if (t && flags.turfWars) mt = `Район ${t.name}: ${Math.round(t.control)}%${t.captured ? ' • наш' : ''}`; }
+  if (mt) { if (lastHud.mh !== mt) { lastHud.mh = mt; mh.textContent = mt; } mh.classList.remove('hidden'); } else mh.classList.add('hidden');
+  const rb = $('radioBar'); if (rb) rb.classList.toggle('hidden', !player.vehicle);
+  const tb = $('turfBar');
+  if (tb) {
+    if (tb.children.length !== turfs.length) tb.innerHTML = turfs.map(() => '<div><span></span></div>').join('');
+    turfs.forEach((t, i) => { const sp = tb.children[i].firstChild; const wd = Math.round(t.control) + '%'; if (sp.style.width !== wd) sp.style.width = wd; tb.children[i].title = t.name + ' ' + Math.round(t.control) + '%'; });
+  }
+  setText('eggCountTxt', `Пасхалки: ${eggsFound.length}/${EGG_IDS.length}`);
+  const sc = (input.rightDown && w.zoom && !player.vehicle && game.phase === 'play') ? 'block' : 'none';
+  if ($('scopeOverlay').style.display !== sc) $('scopeOverlay').style.display = sc;
+  drawSpeedo(); renderer2D.renderMinimap();
+}
+
+/* ============================================================
+   СТИЛЬ / ОВЕРЛЕИ / ФОТО-ФИЛЬТРЫ
+   ============================================================ */
+function updateFxOverlay() {
+  const cls = timers.btTimer > 0 ? 'bt' : (['vhs', 'noir', 'cel', 'cyber', 'ps1'].includes(settings.style) ? settings.style : '');
+  if (cls !== lastFxClass) { lastFxClass = cls; const el = $('fxOverlay'); if (el) el.className = cls; }
+  const c2 = getCanvas2D(), c3 = getCanvas3D();
+  const drunk = player.drunkTimer > 0;
+  [c2, c3].forEach(c => { if (c) { const on = drunk && ((c === c3) === (game.mode === '3d')); if (c.classList.contains('drunk') !== on) c.classList.toggle('drunk', on); } });
+}
+function applyStyle() {
+  const s = settings.style;
+  [getCanvas2D(), getCanvas3D(), $('accentCanvas')].forEach(c => {
+    if (!c) return;
+    c.classList.remove('st-neon', 'st-toon', 'st-rtx', 'st-vhs', 'st-noir', 'st-cel', 'st-cyber', 'st-ps1', 'st-sunset', 'ps1pix');
+    c.classList.add('st-' + s); if (s === 'ps1' || flags.pixelate) c.classList.add('ps1pix');
+  });
+  const recBadge = $('recBadge'); if (recBadge) recBadge.style.display = (s === 'vhs' || flags.recBadge) ? 'block' : 'none';
+  document.body.classList.toggle('drunk', player.drunkTimer > 0);
+  renderer2D.resize();
+  if (renderer3D.ready) { renderer3D.applyStyle(); renderer3D.resize(); }
+  updateFxOverlay();
+  const st = STYLES.find(x => x[0] === s); if (st && $('fxOverlay')) $('fxOverlay').dataset.style = s;
+}
+const PHOTO_FILTERS = { none: 'none', neon: 'contrast(1.22) saturate(1.45) hue-rotate(-8deg)', noir: 'grayscale(1) contrast(1.35)', sunset: 'sepia(.32) saturate(1.4) hue-rotate(-14deg)' };
+const STYLE_FILTERS = {
+  neon: 'saturate(1.2)', toon: 'saturate(1.55) contrast(1.2)', rtx: 'contrast(1.1)', vhs: 'sepia(.16) saturate(1.25)', noir: 'grayscale(1) contrast(1.42)',
+  cel: 'saturate(1.35) contrast(1.3)', cyber: 'saturate(1.5) hue-rotate(14deg)', ps1: 'contrast(1.15)', sunset: 'saturate(1.2) sepia(.12)'
+};
+
+// __MAIN_PART2__

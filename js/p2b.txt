@@ -1,0 +1,229 @@
+/* ============================================================
+   ИИ ТРАНСПОРТА, КОНВОИ, ПЕШЕХОДЫ, ПОДБОРЫ, РАЙОНЫ
+   ============================================================ */
+function vehicleBlockedAhead(v, distAhead = 110) {
+  const hx = Math.cos(v.angle), hy = Math.sin(v.angle);
+  for (const o of vehicles) {
+    if (o === v || o.removed) continue;
+    const dx = o.x - v.x, dy = o.y - v.y, d = Math.hypot(dx, dy);
+    if (d > 8 && d < distAhead + Math.max(o.w, o.h) * 0.35 && (dx * hx + dy * hy) / d > 0.72) return true;
+  }
+  if (Math.abs(player.x - v.x) < 60 && Math.abs(player.y - v.y) < 60) return true;
+  return false;
+}
+function moveVehicleRaw(v, dt) {
+  const nx = v.x + Math.cos(v.angle) * v.speed * dt, ny = v.y + Math.sin(v.angle) * v.speed * dt;
+  if (buildingCollision(nx, v.y, 14)) { v.speed *= -0.25; } else v.x = nx;
+  if (buildingCollision(v.x, ny, 14)) { v.speed *= -0.25; } else v.y = ny;
+}
+function steerVehicleTo(v, tx, ty, dt, rate = 2.8) {
+  const want = Math.atan2(ty - v.y, tx - v.x); const da = angleDiff(v.angle, want);
+  v.angle += clamp(da, -rate * dt, rate * dt);
+  return da;
+}
+function updateConvoyVehicle(v, dt) {
+  const tag = v.convoy && v.ai !== 'convoyStopped' && !v.disabled;
+  if (v.ai === 'convoyStopped' || v.disabled) { v.speed = lerp(v.speed, 0, dt * 3); return; }
+  const wps = v.waypoints; if (!wps || !wps.length) { v.speed = lerp(v.speed, 0, dt * 2); return; }
+  const wp = wps[v.wpIdx % wps.length]; const d = dist(v.x, v.y, wp.x ?? wp[0], wp.y ?? wp[1]);
+  if (d < 150) { v.wpIdx = (v.wpIdx + 1) % wps.length; }
+  const da = steerVehicleTo(v, wp.x ?? wp[0], wp.y ?? wp[1], dt, 1.9);
+  const target = v.baseSpeed || 112;
+  v.speed = lerp(v.speed, Math.abs(da) > 0.9 ? target * 0.35 : target, dt * 1.4);
+  moveVehicleRaw(v, dt);
+  // сопровождение стреляет
+  if (v.type === 'btr' || v.type === 'uaz' || v.type === 'tank') {
+    v.shotCd -= dt;
+    const d2 = dist(v.x, v.y, player.x, player.y);
+    if (d2 < 680 && v.shotCd <= 0) {
+      v.shotCd = v.type === 'tank' ? 2.6 : rnd(1.1, 1.8);
+      const a = Math.atan2(player.y - v.y, player.x - v.x) + rnd(-0.07, 0.07);
+      if (v.type === 'tank') { spawnProjectile('shell', v.x + Math.cos(a) * 40, v.y + Math.sin(a) * 40, a, 1, { owner: 'enemy', dmg: 190 }); playSfx('cannon'); }
+      else { spawnBullet(v.x + Math.cos(a) * 34, v.y + Math.sin(a) * 34, a, v.type === 'btr' ? 16 : 10, { owner: 'enemy', speed: 950, life: 0.8 }); playSfx('shoot_enemy'); }
+    }
+  }
+  if (v.convoyRole === 'escort' && !v.warned) { v.warned = true; }
+}
+function updateCopCar(v, dt) {
+  if (player.wanted <= 0) { v.speed = lerp(v.speed, 0, dt * 2); v.sirenT = 0; return; }
+  const d = dist(v.x, v.y, player.x, player.y);
+  const da = steerVehicleTo(v, player.x, player.y, dt, 2.7);
+  const target = d < 190 ? 0 : Math.min(v.maxSpd * 0.72, v.baseSpeed || 320);
+  if (d > 260 && vehicleBlockedAhead(v, 95)) v.speed = lerp(v.speed, 0, dt * 4);
+  else v.speed = lerp(v.speed, target, dt * (target > v.speed ? 2.2 : 3));
+  if (d < 190) { v.speed = lerp(v.speed, d < 120 ? -30 : 35, dt * 3); }
+  moveVehicleRaw(v, dt);
+  v.shotCd -= dt;
+  if (d < 360 && v.shotCd <= 0 && !flags.friendlyCops && v.speed < 180) {
+    v.shotCd = rnd(0.9, 1.7) / (flags.policeBrutal ? 1.5 : 1);
+    const a = Math.atan2(player.y - v.y, player.x - v.x) + rnd(-0.1, 0.1);
+    spawnBullet(v.x + Math.cos(a) * 30, v.y + Math.sin(a) * 30, a, 8 + player.wanted * 1.3, { owner: 'enemy', speed: 980, life: 0.7 });
+    playSfx('shoot_enemy');
+  }
+  // таран игрока
+  if (d < 58 && Math.abs(v.speed) > 70) { if (!player.vehicle) damagePlayer(14, 0, 'car'); else camera.shake = Math.max(camera.shake, 5); v.speed *= 0.4; }
+}
+function updateAllyVehicle(v, dt) {
+  v.life -= dt; if (v.life <= 0) { v.dead = true; v.deadT = 9; return; }
+  const d = dist(v.x, v.y, player.x, player.y);
+  if (d > 240) { steerVehicleTo(v, player.x, player.y, dt, 2.4); v.speed = lerp(v.speed, Math.min(v.maxSpd * 0.6, d * 2.2), dt * 2); moveVehicleRaw(v, dt); }
+  else { v.speed = lerp(v.speed, 0, dt * 3); }
+  v.shotCd -= dt;
+  if (v.shotCd <= 0) {
+    let best = null, bd = 560;
+    for (const c of footCops) { if (c.dead || !isHostileToPlayer(c)) continue; const dd = dist(v.x, v.y, c.x, c.y); if (dd < bd) { bd = dd; best = c; } }
+    if (best) { v.shotCd = 0.55; const a = Math.atan2(best.y - v.y, best.x - v.x) + rnd(-0.08, 0.08); spawnBullet(v.x + Math.cos(a) * 34, v.y + Math.sin(a) * 34, a, 26, { owner: 'ally', speed: 1350, life: 0.55 }); playSfx('shoot_gun'); }
+    else v.shotCd = 0.3;
+  }
+}
+export function updateTraffic(dt) {
+  for (let i = vehicles.length - 1; i >= 0; i--) {
+    const v = vehicles[i];
+    if (v.removed) { vehicles.splice(i, 1); continue; }
+    if (v === player.vehicle) { if (v.dead) { player.vehicle = null; } else { v.sirenT = (v.sirenT || 0) + dt; } continue; }
+    if (v.dead) { v.deadT = (v.deadT || 0) + dt; if (v.deadT > (v.launched ? 2.6 : 16)) { v.removed = true; } continue; }
+    if (v.burning && v.hp > 0) { v.burnT = (v.burnT || 0) + dt; v.hp -= 14 * dt; if (Math.random() < dt * 14) spawnParticle(v.x + rnd(-12, 12), v.y + rnd(-12, 12), rnd(-15, 15), rnd(-50, -20), 0.5, pick(['#ff8a3d', '#ffd166', '#ff4863']), rnd(5, 9), { glow: true, vz: 30 }); if (v.hp <= 0) launchVehicle(v); continue; }
+    if (v.ai === 'parked' || v.ai === 'convoyStopped' || v.isStatic) { v.speed = lerp(v.speed, 0, dt * 3); if (v.convoy && v.disabled && v.ai === 'convoy') v.ai = 'convoyStopped'; continue; }
+    if (v.ai === 'rival') { updateRival(v, dt); continue; }
+    if (v.convoy) { updateConvoyVehicle(v, dt); continue; }
+    if (v.ally) { updateAllyVehicle(v, dt); continue; }
+    if (v.ai === 'cop') { updateCopCar(v, dt); continue; }
+    if (v.ai !== 'traffic') continue;
+    if (flags.noTraffic) { v.speed = lerp(v.speed, 0, dt * 3); continue; }
+    const far = Math.abs(v.x - player.x) > 2800 || Math.abs(v.y - player.y) > 2800;
+    if (far) { // держим трафик вокруг игрока
+      if (Math.random() < dt * 0.25) { const sp = randomRoadSpot(600, 1500); v.x = sp.x; v.y = sp.y; v.angle = sp.angle; v.speed = v.baseSpeed; }
+      continue;
+    }
+    const horiz = Math.abs(Math.cos(v.angle)) > Math.abs(Math.sin(v.angle));
+    const hx = Math.cos(v.angle), hy = Math.sin(v.angle);
+    const blocked = vehicleBlockedAhead(v, 95);
+    let target = v.baseSpeed * (flags.turboCars ? 1.15 : 1);
+    // светофоры: немного стоим у перекрёстков
+    if (blocked) target = 0;
+    v.speed = lerp(v.speed, target, dt * (target > v.speed ? 1.6 : 4.2));
+    if (horiz) {
+      const rc = nearestRoadCoord(v.y); const wantY = rc + (hx > 0 ? 44 : -44);
+      const dy = wantY - v.y; v.y += clamp(dy, -70 * dt, 70 * dt); v.angle = hx > 0 ? 0 : Math.PI;
+      v.x += v.speed * dt * (hx > 0 ? 1 : -1);
+      if (v.x > WORLD_W + 90) v.x = -70; if (v.x < -90) v.x = WORLD_W + 70;
+    } else {
+      const rc = nearestRoadCoord(v.x); const wantX = rc + (hy > 0 ? -44 : 44);
+      const dx = wantX - v.x; v.x += clamp(dx, -70 * dt, 70 * dt); v.angle = hy > 0 ? Math.PI / 2 : -Math.PI / 2;
+      v.y += v.speed * dt * (hy > 0 ? 1 : -1);
+      if (v.y > WORLD_H + 90) v.y = -70; if (v.y < -90) v.y = WORLD_H + 70;
+    }
+    v.wheelSpin = (v.wheelSpin || 0) + v.speed * dt / 14;
+    const nearD = dist(v.x, v.y, player.x, player.y);
+    if (nearD < 120 && Math.abs(v.speed) > 140 && !v.panic) {
+      v.panic = true; v.panicT = 3.2;
+      if (Math.abs(v.speed) > 260 && nearD < 48) { if (!player.vehicle) { damagePlayer(22, 0, 'car'); player.hitDir = Math.atan2(player.y - v.y, player.x - v.x); burst(player.x, player.y, 8, '#ff4863', 210, 0.5, 5); } }
+      if (v.type !== 'moto') bubble(v.x, v.y, pick(['Куда прёшь?!', 'Серьёзно, ебать?', 'Э, аккуратнее!', 'Купи слона!']), '', 1.8, 34);
+      playSfx('horn');
+    }
+    if (v.panicT > 0) { v.panicT -= dt; if (v.panicT <= 0) v.panic = false; }
+    for (const p of peds) { if (!p.dead && Math.abs(p.x - v.x) < v.w * 0.55 + 8 && Math.abs(p.y - v.y) < v.h * 0.55 + 8 && Math.abs(v.speed) > 55) { killPed(p, 'car', v); v.speed *= 0.9; camera.shake = Math.max(camera.shake, 5); } }
+  }
+}
+export function startConvoy(force = false) {
+  session.convoyTag = 'convoy_' + Math.floor(game.time * 10);
+  const tag = session.convoyTag;
+  const route = [[13500, 4500], [13500, 9000], [13500, 13500], [13500, 16200], [11700, 16200], [11700, 13500], [11700, 5400], [13500, 4500]];
+  const wps = route.map(p => ({ x: p[0], y: p[1] }));
+  const startX = 13500, startY = 4950;
+  const order = ['btr', 'truck', 'uaz', 'truck', 'truck'];
+  order.forEach((type, i) => {
+    const v = makeVehicle(type, startX, startY - i * 190, { ai: 'convoy', angle: -Math.PI / 2, hostile: true, convoy: true, convoyTag: tag, convoyRole: type === 'truck' ? 'cargo' : 'escort', cargo: type === 'truck' ? 'golda' : null, hp: type === 'truck' ? 430 : undefined });
+    v.baseSpeed = type === 'truck' ? 108 : 118; v.speed = v.baseSpeed; v.maxSpd = v.baseSpeed * 1.4; v.waypoints = wps; v.wpIdx = 0; v.laneOffset = 0; v.angle = -Math.PI / 2;
+    // грузовики едут по центру своей полосы
+    v.x = 13500 + (type === 'truck' ? 46 : -46);
+  });
+  timers.convoySpawnT = 95;
+  if (force) toast('🚚 Военный конвой ВЧ 42042 выехал на восточную трассу! Ищи на карте.', COLORS.gold);
+  bus.emit('convoySpawned', tag);
+}
+export function updateConvoys(dt) {
+  const active = vehicles.some(v => v.convoy && !v.dead && !v.removed);
+  if (!active) { timers.convoySpawnT -= dt; if (timers.convoySpawnT <= 0) { timers.convoySpawnT = flags.convoyAlways ? 22 : 95; if (flags.convoyAlways) startConvoy(true); else if (Math.random() < 0.6 || session.forceConvoy) { session.forceConvoy = false; startConvoy(true); } } }
+}
+export function updatePeds(dt) {
+  for (const p of peds) {
+    if (p.dead) { p.deadT += dt; p.respawnT -= dt; if (p.respawnT <= 0 && dist(p.homeX, p.homeY, player.x, player.y) > 700) { p.dead = false; p.hp = 100; p.x = p.homeX; p.y = p.homeY; p.tx = p.x; p.ty = p.y; p.deadT = 0; } continue; }
+    p.talkT -= dt; p.hitT = Math.max(0, p.hitT - dt);
+    if (p.talkT <= 0) { p.talkT = rnd(5, 14); if (flags.npcReactions && !flags.bubblesOff) { const d = dist(p.x, p.y, player.x, player.y); if (d < 420) { const line = flags.tiktokAll ? pick(TIKTOK) : flags.slangPeds ? pick(SLANG) : flags.memeMode ? pick(['42 — ЭТО БАЗА', 'ОКАК', 'ПЛЮС ВАЙБ', 'СЮДА-А-А!', 'ЧИНАЗЕС', 'Я В СВОЁМ ПОЗНАНИИ…']) : pick([...SLANG, ...TIKTOK]); bubble(p.x, p.y, line, p.phone ? 'cyan' : '', 2.2, 30); } } }
+    if (p.panic > 0) {
+      p.panic -= dt; const dx = p.panicX - p.x, dy = p.panicY - p.y, d = Math.hypot(dx, dy);
+      if (d > 20) { p.angle = Math.atan2(dy, dx); p.x += Math.cos(p.angle) * p.speed * 2.35 * dt; p.y += Math.sin(p.angle) * p.speed * 2.35 * dt; p.walkPhase += dt * 15; } else p.panic = 0;
+    } else {
+      const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
+      if (d < 24) { p.tx = clamp(p.homeX + rnd(-260, 260), 70, WORLD_W - 70); p.ty = clamp(p.homeY + rnd(-260, 260), 70, WORLD_H - 70); }
+      p.angle = Math.atan2(dy, dx); p.x += Math.cos(p.angle) * p.speed * dt; p.y += Math.sin(p.angle) * p.speed * dt; p.walkPhase += dt * 7;
+    }
+    if (flags.panicAll && p.panic <= 0 && dist(p.x, p.y, player.x, player.y) < 600) { p.panic = 4; p.panicX = p.x + rnd(-300, 300); p.panicY = p.y + rnd(-300, 300); }
+    pushOutOfBuildings(p, 10); p.x = clamp(p.x, 40, WORLD_W - 40); p.y = clamp(p.y, 40, WORLD_H - 40);
+    if (inWater(p.x, p.y)) { p.x = p.homeX; p.y = p.homeY; }
+  }
+}
+export function updatePickups(dt) {
+  const reach = flags.magnetPickups ? 200 : 46;
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const p = pickups[i]; p.t = (p.t || 0) + dt;
+    if (!p.active) { p.timer = (p.timer ?? 20) - dt; if (p.timer <= 0) { p.active = true; if (p.temp) { pickups.splice(i, 1); continue; } } continue; }
+    if (p.temp) { p.life -= dt; if (p.life <= 0) { pickups.splice(i, 1); continue; } }
+    const d = dist(p.x, p.y, player.x, player.y);
+    if (d < reach) {
+      if (flags.magnetPickups && d > 34) { p.x += (player.x - p.x) * dt * 6; p.y += (player.y - p.y) * dt * 6; }
+      else {
+        p.active = false; p.t = 0; if (!p.temp) p.timer = 24;
+        if (p.kind === 'cash') { addMoney(p.value, true); toast(`💵 +$${p.value}`, COLORS.green); }
+        else if (p.kind === 'gold') { addMoney(p.value, true); if (!player.ownedWeapons.includes('golda')) player.ownedWeapons.push('golda'); player.mag.golda = (player.mag.golda || 0) + 1; toast(`🏆 ЗОЛОТО +$${p.value} и ГОЛДА!`, COLORS.gold); }
+        else if (p.kind === 'ammo') { const guns = WEAPONS.filter(w => w.kind === 'gun' && player.ownedWeapons.includes(w.id)); const w = guns.length ? pick(guns) : weaponById('pistol'); addAmmo(w.id, p.value); toast(`📦 Патроны: ${w.name} +${p.value}`, COLORS.amber); }
+        else if (p.kind === 'health') { healPlayer(p.value); toast('❤️ +HP', COLORS.green); }
+        playSfx('pickup');
+      }
+    }
+  }
+}
+export function isHostileToPlayer(c) {
+  if (!c || c.dead) return false;
+  if (c.ally || c.faction === 'ally') return false;
+  if (c.faction === 'boss') return true;
+  if (c.faction === 'arena') return c.aggro || player.activeMission === 'm3' || dist(player.x, player.y, 7200, 9000) < 620;
+  if (c.faction === 'army') return c.aggro || player.activeMission === 'm4' || player.activeMission === 'm7' || dist(player.x, player.y, 14400, 9000) < 540;
+  if (c.faction === 'gang') return c.aggro || dist(c.x, c.y, player.x, player.y) < 560;
+  if (c.faction === 'cop') return player.wanted > 0 || c.aggro;
+  return false;
+}
+export function spawnGangWave(t, count = 4) {
+  for (let i = 0; i < count; i++) {
+    const a = rnd(0, TAU), r = rnd(260, 520); let x = clamp(t.x + Math.cos(a) * r, 100, WORLD_W - 100), y = clamp(t.y + Math.sin(a) * r, 100, WORLD_H - 100);
+    if (pointInBuilding(x, y)) { x = t.x + 80; y = t.y + 80; }
+    const c = spawnFootCop(x, y, { type: 'gang', aggro: true, hp: 95 + (t.wave || 0) * 8 });
+    c.aggro = true;
+  }
+  bubble(t.x, t.y, 'Сюда-а-а! Это наша тема!', 'red', 2.4, 50);
+}
+export function updateTurfs(dt) {
+  for (const t of turfs) {
+    t.waveCd = Math.max(0, (t.waveCd ?? 30) - dt);
+    t.incomeAcc = (t.incomeAcc || 0) + dt;
+    if (flags.turfWars) {
+      const inside = dist(player.x, player.y, t.x, t.y) < t.r;
+      if (inside && !t.captured) {
+        const enemies = footCops.some(c => !c.dead && isHostileToPlayer(c) && dist(c.x, c.y, t.x, t.y) < t.r);
+        if (!enemies) {
+          const rate = flags.armyActive ? 11 : 6; t.control = clamp(t.control + rate * dt, 0, 100);
+          if (t.control >= 100) { t.captured = true; t.control = 100; stats.turfsTaken++; records.turfs = Math.max(records.turfs || 0, turfs.filter(x => x.captured).length); saveRecords(); addMoney(300, true); toast(`🏴 РАЙОН ЗАХВАЧЕН: ${t.name}! +$300`, COLORS.green); bubble(t.x, t.y, '42! РАЙОН НАШ!', 'gold', 2.6, 60); playSfx('chant'); }
+        } else t.control = clamp(t.control - 2 * dt, 0, 100);
+      }
+      if (t.incomeAcc >= 60) { t.incomeAcc -= 60; if (t.captured) { t.bank += Math.round(t.income * (flags.turfIncomeX2 ? 2 : 1)); toast(`💰 ${t.name}: дань +$${Math.round(t.income * (flags.turfIncomeX2 ? 2 : 1))} в казну района`, COLORS.gold); } }
+      if (t.captured && !flags.turfNoWaves && t.waveCd <= 0) { t.waveCd = rnd(70, 110); t.wave = (t.wave || 0) + 1; if (dist(player.x, player.y, t.x, t.y) < 1600) { spawnGangWave(t, 3 + Math.min(3, t.wave)); toast(`⚔ Банды идут отбивать ${t.name}!`, COLORS.amber); } }
+    }
+  }
+}
+export function collectTurfIncome() {
+  let total = 0; for (const t of turfs) { total += Math.floor(t.bank || 0); t.bank = 0; }
+  if (total > 0) { addMoney(total, true); toast(`💰 Собрана дань с районов: +$${total}`, COLORS.gold); playSfx('pickup'); }
+  else toast('Казна районов пуста. Захвати точки и подожди.', COLORS.amber);
+  return total;
+}

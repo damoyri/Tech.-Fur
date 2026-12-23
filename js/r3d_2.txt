@@ -1,0 +1,560 @@
+/* ============================================================
+   ЧАСТЬ 2: МАШИНЫ, ТОЛПА, ЭФФЕКТЫ, КАМЕРА, РЕНДЕР
+   ============================================================ */
+let zeroMat = null, styleExpMul = 1, tmpCol = null;
+
+function setupEffects() {
+  zeroMat = new THREE.Matrix4().makeScale(0.001, 0.001, 0.001);
+  tmpCol = new THREE.Color();
+  // --- вертолёт ---
+  if (!heliGroup) {
+    heliGroup = new THREE.Group();
+    heliGroup.add(mesh(box(1.7, 1.1, 3.2), lam('#22305c'), 0, 0, 0, true));
+    heliGroup.add(mesh(box(1.35, 0.7, 1.2), bas('#9fd8ff', { transparent: true, opacity: 0.82 }), 0, 0.1, 1.15));
+    heliGroup.add(mesh(box(0.28, 0.4, 2.4), lam('#22305c'), 0, 0.2, -2.6));
+    const rotor = new THREE.Group();
+    rotor.add(mesh(box(7.4, 0.06, 0.24), lam('#c8d0e8'), 0, 0, 0));
+    rotor.add(mesh(box(0.24, 0.06, 7.4), lam('#c8d0e8'), 0, 0, 0));
+    rotor.position.set(0, 0.86, 0); heliGroup.add(rotor); heliGroup.userData.rotor = rotor;
+    const sMat = [new THREE.MeshBasicMaterial({ color: 0xff2e5a, toneMapped: false }), new THREE.MeshBasicMaterial({ color: 0x3a8dff, toneMapped: false })];
+    heliGroup.add(mesh(box(0.22, 0.18, 0.22), sMat[0], -1.1, 0.5, 0.6));
+    heliGroup.add(mesh(box(0.22, 0.18, 0.22), sMat[1], 1.1, 0.5, 0.6));
+    heliGroup.userData.sirenMats = sMat;
+    scene.add(heliGroup);
+  }
+  // --- пули ---
+  if (!bulletLines) {
+    const g = new THREE.BufferGeometry();
+    bulletPos = new Float32Array(300 * 2 * 3);
+    g.setAttribute('position', new THREE.BufferAttribute(bulletPos, 3));
+    bulletLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.95, toneMapped: false }));
+    bulletLines.frustumCulled = false; scene.add(bulletLines);
+  }
+  // --- частицы ---
+  if (!partPoints) {
+    const g = new THREE.BufferGeometry();
+    partPos = new Float32Array(900 * 3); partCol = new Float32Array(900 * 3);
+    g.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(partCol, 3));
+    partPoints = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.34, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    partPoints.frustumCulled = false; scene.add(partPoints);
+  }
+  // --- огонь ---
+  if (!fireMeshes.length) {
+    const fm = bas('#ff8a3d', { toneMapped: false, transparent: true, opacity: 0.82 });
+    const fg = new THREE.SphereGeometry(0.5, 8, 6);
+    for (let i = 0; i < 18; i++) { const m = mesh(fg, fm, 0, -50, 0); scene.add(m); fireMeshes.push(m); }
+  }
+  // --- снаряды ---
+  if (!projMeshes.length) {
+    const pg = new THREE.SphereGeometry(0.18, 8, 6);
+    for (let i = 0; i < 20; i++) { const m = mesh(pg, new THREE.MeshBasicMaterial({ color: 0xffd83d, toneMapped: false }), 0, -50, 0); scene.add(m); projMeshes.push(m); }
+  }
+  // --- лазер ---
+  if (!laserLine) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    laserLine = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xff2e88, transparent: true, opacity: 0.92, toneMapped: false }));
+    laserLine.frustumCulled = false; laserLine.visible = false; scene.add(laserLine);
+  }
+  // --- инстансы: прохожие ---
+  if (!pedInst) {
+    const cap = Math.max(1, Math.min(MAX_PEDS, 160));
+    pedInst = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.27, 0.72, 3, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), cap);
+    pedInst.castShadow = true; pedInst.frustumCulled = false; scene.add(pedInst);
+    pedHeadInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), cap);
+    pedHeadInst.frustumCulled = false; scene.add(pedHeadInst);
+  }
+  // --- инстансы: копы / солдаты / бандиты / боссы ---
+  if (!footInst) {
+    footInst = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.3, 0.76, 3, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), FOOT_CAP);
+    footInst.castShadow = true; footInst.frustumCulled = false; scene.add(footInst);
+    footHeadInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), FOOT_CAP);
+    footHeadInst.frustumCulled = false; scene.add(footHeadInst);
+  }
+  // --- инстансы: армия 42 (count всегда 42) ---
+  if (!armyInst) {
+    const body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.3, 0.78, 3, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), 42);
+    body.castShadow = true; body.frustumCulled = false; scene.add(body);
+    const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshLambertMaterial({ color: 0xf0c8a0 }), 42);
+    head.frustumCulled = false; scene.add(head);
+    for (let i = 0; i < 42; i++) {
+      body.setColorAt(i, tmpCol.set(i % 2 ? 0x6f8055 : 0x627349));
+      head.setColorAt(i, tmpCol.set('#f0c8a0'));
+      body.setMatrixAt(i, zeroMat); head.setMatrixAt(i, zeroMat);
+    }
+    body.instanceMatrix.needsUpdate = true; head.instanceMatrix.needsUpdate = true;
+    if (body.instanceColor) body.instanceColor.needsUpdate = true;
+    if (head.instanceColor) head.instanceColor.needsUpdate = true;
+    armyInst = { body, head };
+  }
+}
+
+/* ============================================================
+   МАШИНЫ
+   ============================================================ */
+function buildVehicleGroup(v) {
+  const t = VEHICLE_TYPES[v.type] || VEHICLE_TYPES.sedan;
+  const W = Math.max(0.9, (v.w || t.w) * S), L = Math.max(1.6, (v.h || t.h) * S);
+  const H = Math.max(0.95, t.height3D || 1.5);
+  const g = new THREE.Group();
+  const col = v.police ? '#f2f0ff' : (v.color || (t.colors && t.colors[0]) || '#8d9bb0');
+  const paint = new THREE.MeshLambertMaterial({ color: new THREE.Color(col) });
+  const paintD = new THREE.MeshLambertMaterial({ color: new THREE.Color(shadeHex(col, 0.72)) });
+  const dark = lam('#15121f'), glass = new THREE.MeshLambertMaterial({ color: 0x1d3158, emissive: 0x0a1630, emissiveIntensity: 0.7 });
+  const gold = lam('#ffd83d'), tire = lam('#12101c'), hub = lam('#8a90a8');
+  const glowHead = bas('#fff3c0', { toneMapped: false }), glowTail = bas('#ff3344', { toneMapped: false });
+  const wheels = [], sirenMats = [];
+  const add = (geo, mat, x, y, z, sh) => { const m = mesh(geo, mat, x, y, z, sh); g.add(m); return m; };
+  const addWheel = (x, z, r, w) => {
+    const wg = new THREE.Group();
+    const ty = mesh(new THREE.CylinderGeometry(r, r, w, 10), tire, 0, 0, 0); ty.rotation.z = Math.PI / 2; wg.add(ty);
+    const hb = mesh(new THREE.CylinderGeometry(r * 0.52, r * 0.52, w + 0.04, 8), hub, 0, 0, 0); hb.rotation.z = Math.PI / 2; wg.add(hb);
+    wg.position.set(x, r, z); g.add(wg); wheels.push(wg);
+  };
+  const ty = v.type;
+  const wheelR = ty === 'tank' ? 0.36 : ty === 'btr' ? 0.4 : ty === 'truck' ? 0.38 : ty === 'moto' ? 0.3 : ty === 'sport' ? 0.3 : 0.32;
+
+  if (ty === 'tank') {
+    add(box(0.52, 0.72, L * 0.98), dark, -(W / 2 - 0.22), 0.42, 0, true);
+    add(box(0.52, 0.72, L * 0.98), dark, (W / 2 - 0.22), 0.42, 0, true);
+    add(box(W * 0.62, 0.62, L * 0.9), paint, 0, 0.68, 0, true);
+    const tur = add(new THREE.CylinderGeometry(W * 0.24, W * 0.28, 0.42, 8), paintD, 0, 1.14, -L * 0.04, true);
+    const brl = add(new THREE.CylinderGeometry(0.07, 0.075, L * 0.62, 6), paintD, 0, 1.16, L * 0.32); brl.rotation.x = Math.PI / 2;
+    add(box(0.3, 0.1, 0.3), gold, 0, 1.38, -L * 0.04);
+    add(box(0.3, 0.1, 0.06), glowHead, -W * 0.26, 0.74, L * 0.452); add(box(0.3, 0.1, 0.06), glowHead, W * 0.26, 0.74, L * 0.452);
+    add(box(0.26, 0.08, 0.05), glowTail, -W * 0.24, 0.74, -L * 0.452); add(box(0.26, 0.08, 0.05), glowTail, W * 0.24, 0.74, -L * 0.452);
+  } else if (ty === 'btr') {
+    for (const z of [-L * 0.36, -L * 0.14, L * 0.14, L * 0.36]) for (const sx of [-1, 1]) addWheel(sx * (W / 2 - 0.02), z, wheelR, 0.26);
+    add(box(W * 0.86, 0.72, L * 0.92), paint, 0, 0.66, 0, true);
+    add(box(W * 0.66, 0.3, L * 0.72), paintD, 0, 1.12, -L * 0.02, true);
+    add(new THREE.CylinderGeometry(0.38, 0.44, 0.3, 8), paintD, 0, 1.4, -L * 0.02);
+    const brl = add(new THREE.CylinderGeometry(0.055, 0.06, L * 0.42, 6), paintD, 0, 1.42, L * 0.2); brl.rotation.x = Math.PI / 2;
+    add(box(W * 0.5, 0.16, 0.06), glowHead, 0, 0.72, L * 0.462);
+    add(box(0.3, 0.14, 0.05), glass, 0, 0.96, L * 0.44);
+  } else if (ty === 'truck') {
+    for (const z of [-L * 0.34, -L * 0.16, L * 0.34]) for (const sx of [-1, 1]) addWheel(sx * (W / 2 - 0.08), z, wheelR, 0.24);
+    add(box(W, 1.0, L * 0.62), paint, 0, 1.12, -L * 0.17, true);
+    add(box(W * 1.01, 0.14, L * 0.62), gold, 0, 1.4, -L * 0.17);
+    add(box(W * 0.9, 0.86, L * 0.3), paintD, 0, 0.94, L * 0.33, true);
+    add(box(W * 0.8, 0.34, 0.06), glass, 0, 1.16, L * 0.482);
+    add(box(0.26, 0.14, 0.06), glowHead, -W * 0.32, 0.62, L * 0.482); add(box(0.26, 0.14, 0.06), glowHead, W * 0.32, 0.62, L * 0.482);
+    add(box(0.26, 0.12, 0.05), glowTail, -W * 0.34, 0.8, -L * 0.482); add(box(0.26, 0.12, 0.05), glowTail, W * 0.34, 0.8, -L * 0.482);
+  } else if (ty === 'moto') {
+    addWheel(0, L * 0.36, wheelR, 0.14); addWheel(0, -L * 0.36, wheelR, 0.14);
+    add(box(W * 0.56, 0.34, L * 0.66), paint, 0, 0.64, 0, true);
+    add(box(W * 0.4, 0.2, L * 0.3), paintD, 0, 0.9, L * 0.14);
+    add(box(0.34, 0.62, 0.3), lam('#2a2540'), 0, 1.2, -L * 0.08, true);
+    add(new THREE.SphereGeometry(0.15, 8, 6), lam(col), 0, 1.62, -L * 0.08);
+    add(box(0.16, 0.1, 0.06), glowHead, 0, 0.8, L * 0.45);
+    add(box(0.12, 0.08, 0.05), glowTail, 0, 0.76, -L * 0.45);
+  } else {
+    const suv = ty === 'pajero' || ty === 'uaz';
+    const ww = ty === 'sport' ? 0.27 : 0.23;
+    for (const z of [-L * 0.31, L * 0.31]) for (const sx of [-1, 1]) addWheel(sx * (W / 2 - 0.05), z, wheelR, ww);
+    const lowH = H * 0.42;
+    add(box(W, lowH, L), paint, 0, 0.34 + lowH / 2, 0, true);
+    const cabL = L * (ty === 'pickup' ? 0.42 : suv ? 0.6 : ty === 'limo' ? 0.64 : 0.5);
+    const cabZ = ty === 'pickup' ? L * 0.13 : ty === 'limo' ? -L * 0.03 : -L * 0.03;
+    const cabH = H * 0.36;
+    const cabY = 0.34 + lowH + cabH / 2 - 0.02;
+    add(box(W * 0.84, cabH, cabL), paint, 0, cabY, cabZ, true);
+    add(box(W * 0.75, cabH * 0.6, 0.06), glass, 0, cabY + 0.02, cabZ + cabL / 2 + 0.012);
+    add(box(W * 0.75, cabH * 0.55, 0.06), glass, 0, cabY + 0.02, cabZ - cabL / 2 - 0.012);
+    if (ty === 'pickup') {
+      add(box(0.07, H * 0.3, L * 0.36), paintD, -W * 0.455, 0.34 + lowH + H * 0.14, -L * 0.3, true);
+      add(box(0.07, H * 0.3, L * 0.36), paintD, W * 0.455, 0.34 + lowH + H * 0.14, -L * 0.3, true);
+      add(box(W * 0.95, H * 0.3, 0.07), paintD, 0, 0.34 + lowH + H * 0.14, -L * 0.47, true);
+    }
+    if (ty === 'sport') {
+      add(box(0.08, 0.3, 0.1), dark, -W * 0.36, 0.34 + lowH + cabH + 0.13, -L * 0.44);
+      add(box(0.08, 0.3, 0.1), dark, W * 0.36, 0.34 + lowH + cabH + 0.13, -L * 0.44);
+      add(box(W * 1.04, 0.07, 0.36), dark, 0, 0.34 + lowH + cabH + 0.3, -L * 0.44, true);
+      add(box(W * 0.9, 0.05, 0.3), dark, 0, 0.28, L * 0.52);
+    }
+    if (ty === 'taxi') {
+      add(box(0.52, 0.2, 0.24), bas('#ffd166', { toneMapped: false }), 0, 0.34 + lowH + cabH + 0.12, cabZ);
+      add(box(W * 1.005, 0.08, L * 0.16), dark, 0, 0.34 + lowH * 0.55, 0);
+    }
+    if (ty === 'pajero') {
+      add(box(W * 0.98, 0.06, L * 0.88), gold, 0, 0.42, 0);
+      const spare = add(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 10), tire, 0, 0.9, -L / 2 - 0.08); spare.rotation.x = Math.PI / 2;
+      add(box(W * 0.72, 0.07, L * 0.36), dark, 0, 0.34 + lowH + cabH + 0.06, cabZ);
+      add(box(W * 0.92, 0.13, 0.1), lam('#c8d0e0'), 0, 0.52, L / 2 + 0.04);
+    }
+    if (ty === 'uaz') {
+      const spare = add(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 10), tire, 0, 0.95, -L / 2 - 0.07); spare.rotation.x = Math.PI / 2;
+      add(new THREE.CylinderGeometry(0.26, 0.3, 0.16, 8), paintD, 0, 0.34 + lowH + cabH + 0.08, -L * 0.08);
+      const brl = add(new THREE.CylinderGeometry(0.045, 0.05, L * 0.34, 6), lam('#3a4030'), 0, 0.34 + lowH + cabH + 0.12, L * 0.06); brl.rotation.x = Math.PI / 2;
+    }
+    if (ty === 'limo') {
+      add(box(W * 0.985, 0.06, L * 0.96), gold, 0, 0.42, 0);
+      add(box(W * 0.86, 0.06, L * 0.64), glass, 0, 0.34 + lowH + cabH * 0.94, cabZ);
+      add(box(0.05, 0.5, 0.05), gold, -W * 0.25, 1.35, L * 0.36);
+      add(box(0.05, 0.5, 0.05), gold, W * 0.25, 1.35, L * 0.36);
+    }
+    add(box(0.24, 0.13, 0.06), glowHead, -W * 0.32, 0.34 + lowH * 0.62, L / 2 + 0.01);
+    add(box(0.24, 0.13, 0.06), glowHead, W * 0.32, 0.34 + lowH * 0.62, L / 2 + 0.01);
+    add(box(0.22, 0.1, 0.05), glowTail, -W * 0.32, 0.34 + lowH * 0.62, -L / 2 - 0.01);
+    add(box(0.22, 0.1, 0.05), glowTail, W * 0.32, 0.34 + lowH * 0.62, -L / 2 - 0.01);
+    if (v.police || ty === 'limo' || v.convoy || v.ally) {
+      const topY = 0.34 + lowH + cabH + 0.16;
+      const mR = new THREE.MeshBasicMaterial({ color: 0xff2e5a, toneMapped: false });
+      const mB = new THREE.MeshBasicMaterial({ color: 0x3a8dff, toneMapped: false });
+      add(box(0.12, 0.12, 0.24), mR, -0.2, topY, cabZ + (ty === 'limo' ? L * 0.12 : 0.02));
+      add(box(0.12, 0.12, 0.24), mB, 0.2, topY, cabZ + (ty === 'limo' ? L * 0.12 : 0.02));
+      if (v.police) { add(box(0.62, 0.07, 0.28), dark, 0, topY - 0.09, cabZ); sirenMats.push(mR, mB); }
+      else if (ty === 'limo' || v.isBoss) sirenMats.push(mR, mB);
+    }
+  }
+  if (v.ally) { add(box(W * 1.02, 0.06, 0.1), gold, 0, 0.28, L / 2 + 0.02); add(box(W * 1.02, 0.06, 0.1), gold, 0, 0.28, -L / 2 - 0.02); }
+  g.userData = { wheels, sirenMats, v };
+  return g;
+}
+
+function updateVehicles(dt, t) {
+  const seen = new Set();
+  for (const v of vehicles) {
+    if (v.removed) continue;
+    if (v.dead && (v.deadT || 0) > 13) continue;
+    let g = vehGroups.get(v);
+    if (!g) { g = buildVehicleGroup(v); scene.add(g); vehGroups.set(v, g); }
+    seen.add(v);
+    g.position.set(v.x * S, v.dead ? -0.18 : 0, v.y * S);
+    g.rotation.set(v.dead ? 0.1 : 0, Math.PI / 2 - (v.angle || 0), v.dead ? 0.12 : 0);
+    const spin = (v.wheelSpin || 0) * 0.08 + (v.speed || 0) * dt * 0.06;
+    for (const w of g.userData.wheels) w.rotation.x = spin;
+    const sm = g.userData.sirenMats;
+    if (sm && sm.length >= 2) {
+      const ph = Math.floor(t * 7) % 2;
+      sm[0].color.setHex(ph ? 0xff2e5a : 0x3a8dff);
+      sm[1].color.setHex(ph ? 0x3a8dff : 0xff2e5a);
+    }
+  }
+  for (const [k, g] of vehGroups) {
+    if (!seen.has(k)) { if (g.parent) g.parent.remove(g); vehGroups.delete(k); }
+  }
+}
+
+/* ============================================================
+   ТОЛПА, КОПЫ, АРМИЯ
+   ============================================================ */
+function footColor(p) {
+  if (p.boss === 'terminator') return '#4a5068';
+  if (p.faction === 'boss' || p.faction === 'army' || p.ally || p.faction === 'ally') return '#6f8055';
+  if (p.faction === 'arena') return '#ffb81f';
+  if (p.faction === 'gang') return p.color || '#3a1c5c';
+  return '#2b4a8a';
+}
+function updateCrowd(dt, t) {
+  if (!pedInst || !zeroMat) return;
+  // прохожие
+  const pn = Math.min(peds.length, pedInst.instanceMatrix.count);
+  pedInst.count = Math.min(peds.length, MAX_PEDS);
+  pedHeadInst.count = pedInst.count;
+  for (let i = 0; i < pn; i++) {
+    const p = peds[i];
+    if (p.dead) { pedInst.setMatrixAt(i, zeroMat); pedHeadInst.setMatrixAt(i, zeroMat); continue; }
+    const bob = Math.sin((p.walkPhase || 0) * 2) * 0.05;
+    const wob = p.panic ? Math.sin(t * 16 + i) * 0.08 : 0;
+    pedInst.setMatrixAt(i, makeMat(p.x * S, 0.92 + bob, p.y * S, Math.PI / 2 - (p.angle || 0), 1));
+    pedHeadInst.setMatrixAt(i, makeMat(p.x * S, 1.72 + bob + wob, p.y * S, 0, 1));
+    pedInst.setColorAt(i, tmpCol.set(p.shirt || '#19e6ff'));
+    pedHeadInst.setColorAt(i, tmpCol.set(p.skin || '#f6cda8'));
+  }
+  pedInst.instanceMatrix.needsUpdate = true; pedHeadInst.instanceMatrix.needsUpdate = true;
+  if (pedInst.instanceColor) pedInst.instanceColor.needsUpdate = true;
+  if (pedHeadInst.instanceColor) pedHeadInst.instanceColor.needsUpdate = true;
+  // копы / солдаты / боссы
+  if (footInst) {
+    const fn = Math.min(footCops.length, FOOT_CAP);
+    footInst.count = fn; footHeadInst.count = fn;
+    for (let i = 0; i < fn; i++) {
+      const p = footCops[i];
+      if (p.dead) { footInst.setMatrixAt(i, zeroMat); footHeadInst.setMatrixAt(i, zeroMat); continue; }
+      const sc = Math.max(0.6, p.scale || 1);
+      const bob = Math.sin((p.walkPhase || 0) * 2) * 0.05 * sc;
+      footInst.setMatrixAt(i, makeMat(p.x * S, 0.95 * sc + bob, p.y * S, Math.PI / 2 - (p.angle || 0), sc));
+      footHeadInst.setMatrixAt(i, makeMat(p.x * S, (1.76 + Math.sin(t * 10 + i) * (p.stunT > 0 ? 0.12 : 0)) * sc + bob, p.y * S, 0, sc));
+      footInst.setColorAt(i, tmpCol.set(footColor(p)));
+      footHeadInst.setColorAt(i, tmpCol.set(p.boss === 'terminator' ? '#9aa2bd' : (p.skin || '#f6cda8')));
+    }
+    footInst.instanceMatrix.needsUpdate = true; footHeadInst.instanceMatrix.needsUpdate = true;
+    if (footInst.instanceColor) footInst.instanceColor.needsUpdate = true;
+    if (footHeadInst.instanceColor) footHeadInst.instanceColor.needsUpdate = true;
+  }
+  // Армия 42: count всегда 42, лишние слоты спрятаны масштабом
+  if (armyInst) {
+    const body = armyInst.body, head = armyInst.head;
+    for (let i = 0; i < 42; i++) {
+      const a = army[i];
+      if (!a) { body.setMatrixAt(i, zeroMat); head.setMatrixAt(i, zeroMat); continue; }
+      const bob = Math.sin((a.walkPhase || 0) * 2 + i) * 0.06;
+      const yaw = Math.PI / 2 - (a.angle || 0);
+      body.setMatrixAt(i, makeMat(a.x * S, 0.95 + bob, a.y * S, yaw, 1));
+      head.setMatrixAt(i, makeMat(a.x * S, 1.78 + bob, a.y * S, yaw, 1));
+    }
+    body.count = 42; if (head) head.count = 42;
+    body.instanceMatrix.needsUpdate = true; if (head) head.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/* ============================================================
+   ЭФФЕКТЫ
+   ============================================================ */
+const PROJ_COL = { golda: 0xffd83d, rocket: 0xffe9a0, shell: 0xffb14a, molotov: 0xff8a3d, grenade: 0x43e08a };
+function updateFx(dt, t) {
+  // город
+  for (const g of cityRefs) { const b = g.userData.b; if (b) g.visible = !b.destroyed; }
+  if (waterMesh) waterMesh.position.y = 0.06 + Math.sin(t * 1.2) * 0.035;
+  // пасхалки
+  for (const { eg, m } of eggMeshes) {
+    const on = !eggsFound.includes(eg.id);
+    m.visible = on;
+    if (on) { m.position.set(eg.x * S, 1.25 + Math.sin(t * 2.6 + eg.x) * 0.14, eg.y * S); m.rotation.y = t * 1.5 + eg.x; }
+  }
+  // пикапы
+  for (const { p, m } of pickupMeshes) {
+    m.visible = !!p.active;
+    if (p.active) { m.position.set(p.x * S, 0.85 + Math.sin(t * 3 + (p.id || 0)) * 0.16, p.y * S); m.rotation.y = t * 2.2; }
+  }
+  // вертолёт
+  if (heliGroup) {
+    heliGroup.visible = !!heli.active;
+    if (heli.active) {
+      heliGroup.position.set(heli.x * S, 7.6 + Math.sin(t * 2) * 0.35, heli.y * S);
+      heliGroup.rotation.y = Math.PI / 2 - (heli.angle || 0);
+      if (heliGroup.userData.rotor) heliGroup.userData.rotor.rotation.y = heli.rotor || t * 22;
+      const sm = heliGroup.userData.sirenMats;
+      if (sm) { const ph = Math.floor(t * 6) % 2; sm[0].color.setHex(ph ? 0xff2e5a : 0x3a8dff); sm[1].color.setHex(ph ? 0x3a8dff : 0xff2e5a); }
+    }
+  }
+  // пули
+  if (bulletLines) {
+    let n = 0;
+    for (const b of bullets) {
+      if (n >= 300) break;
+      const k = n * 6, vx = b.vx || 0, vy = b.vy || 0;
+      bulletPos[k] = (b.x - vx * 0.022) * S; bulletPos[k + 1] = 1.05; bulletPos[k + 2] = (b.y - vy * 0.022) * S;
+      bulletPos[k + 3] = b.x * S; bulletPos[k + 4] = 1.05; bulletPos[k + 5] = b.y * S;
+      n++;
+    }
+    bulletLines.geometry.setDrawRange(0, n * 2);
+    bulletLines.geometry.attributes.position.needsUpdate = true;
+  }
+  // частицы
+  if (partPoints) {
+    let n = 0;
+    for (const p of particles) {
+      if (n >= 900) break;
+      const k = n * 3, kk = n * 3;
+      partPos[k] = p.x * S; partPos[k + 1] = 0.55 + (p.z || 0) * S; partPos[k + 2] = p.y * S;
+      tmpCol.set(p.color || '#ffffff');
+      partCol[kk] = tmpCol.r; partCol[kk + 1] = tmpCol.g; partCol[kk + 2] = tmpCol.b;
+      n++;
+    }
+    partPoints.geometry.setDrawRange(0, n);
+    partPoints.geometry.attributes.position.needsUpdate = true;
+    partPoints.geometry.attributes.color.needsUpdate = true;
+  }
+  // огонь
+  for (let i = 0; i < fireMeshes.length; i++) {
+    const f = fires[i], m = fireMeshes[i];
+    if (!f) { m.visible = false; continue; }
+    const s = Math.max(0.45, (f.r || 40) * S * 0.55) * (0.82 + 0.24 * Math.sin(t * 15 + i * 1.7));
+    m.visible = true; m.position.set(f.x * S, s * 0.4, f.y * S); m.scale.set(s, s * 1.25, s);
+  }
+  // снаряды
+  for (let i = 0; i < projMeshes.length; i++) {
+    const p = projectiles[i], m = projMeshes[i];
+    if (!p) { m.visible = false; continue; }
+    m.visible = true;
+    const h = p.z > 0 ? p.z * S : 0.55;
+    m.position.set(p.x * S, 0.6 + h, p.y * S);
+    const s = p.kind === 'golda' ? 1.9 : p.kind === 'rocket' || p.kind === 'shell' ? 1.3 : 1.0;
+    m.scale.setScalar(s);
+    m.material.color.setHex(PROJ_COL[p.kind] ?? (p.gold ? 0xffd83d : 0x43e08a));
+  }
+  // лазер
+  if (laserLine) {
+    const on = !!player.laserActive && !player.vehicle;
+    laserLine.visible = on;
+    if (on) {
+      const a = player.aimAngle ?? player.angle, hit = player.laserHit;
+      const hx = (hit && hit.x !== undefined) ? hit.x : player.x + Math.cos(a) * 560;
+      const hy = (hit && hit.y !== undefined) ? hit.y : player.y + Math.sin(a) * 560;
+      const arr = laserLine.geometry.attributes.position.array;
+      arr[0] = player.x * S; arr[1] = 1.3; arr[2] = player.y * S;
+      arr[3] = hx * S; arr[4] = 1.3; arr[5] = hy * S;
+      laserLine.geometry.attributes.position.needsUpdate = true;
+      laserLine.material.color.setHex(flags.laserBlue ? 0x3a8dff : 0xff2e88);
+    }
+  }
+}
+
+/* ============================================================
+   КАМЕРА
+   ============================================================ */
+function syncCamera(dt, t) {
+  if (!cam) return;
+  const tv = player.vehicle && !player.vehicle.removed ? player.vehicle : null;
+  let tx = tv ? tv.x : player.x, ty = tv ? tv.y : player.y;
+  let yaw = input.camYaw || 0, pitch = clamp(input.camPitch ?? 0.36, 0.06, 1.2);
+  let d = tv ? 11.5 : 8.8, baseH = tv ? 1.35 : 1.55;
+  if (player.flying) baseH += player.z * S * 1.2;
+  if (game.phase === 'photo') {
+    yaw = photoCam.yaw ?? yaw; pitch = clamp(photoCam.pitch ?? 0.35, 0.05, 1.3); d = photoCam.dist || 14;
+    if (Number.isFinite(photoCam.x)) tx = photoCam.x; if (Number.isFinite(photoCam.y)) ty = photoCam.y;
+    baseH = 1.4;
+  }
+  const dist = Math.cos(pitch) * d, height = baseH + Math.sin(pitch) * d;
+  const sh = camera.shake || 0;
+  cam.position.set(
+    tx * S - Math.cos(yaw) * dist + (Math.random() - 0.5) * sh * 0.06,
+    Math.max(0.7, height + (Math.random() - 0.5) * sh * 0.06),
+    ty * S - Math.sin(yaw) * dist + (Math.random() - 0.5) * sh * 0.06
+  );
+  cam.lookAt(tx * S, baseH + 0.45, ty * S);
+  if (sunLight) {
+    const ph = getTimePhase();
+    const off = ph === 'sunset' ? [-70, 38, 46] : ph === 'night' ? [36, 72, -36] : ph === 'dawn' ? [70, 32, 22] : [60, 90, 40];
+    sunLight.position.set(tx * S + off[0], off[1], ty * S + off[2]);
+    sunLight.target.position.set(tx * S, 0, ty * S);
+    sunLight.target.updateMatrixWorld();
+  }
+}
+
+/* ============================================================
+   СТИЛИ (пост-грейдинг)
+   ============================================================ */
+const STYLE3D = {
+  neon: { sat: 1.22, con: 1.05, tint: [1, 0.98, 1.04], scan: 0, vig: 0.22, bloom: 0.42, exp: 1.12 },
+  toon: { sat: 1.5, con: 1.14, tint: [1.03, 1, 1.02], scan: 0, vig: 0.16, bloom: 0.24, exp: 1.18 },
+  rtx: { sat: 1.06, con: 1.07, tint: [1.02, 1, 0.98], scan: 0, vig: 0.2, bloom: 0.34, exp: 1.14 },
+  vhs: { sat: 1.14, con: 1.03, tint: [1.03, 1, 0.94], scan: 0.5, vig: 0.34, bloom: 0.5, exp: 1.1 },
+  noir: { sat: 0.03, con: 1.24, tint: [0.98, 0.99, 1.04], scan: 0, vig: 0.4, bloom: 0.5, exp: 1.16 },
+  cel: { sat: 1.34, con: 1.2, tint: [1, 1, 1.02], scan: 0, vig: 0.16, bloom: 0.22, exp: 1.16 },
+  cyber: { sat: 1.46, con: 1.08, tint: [0.95, 1.02, 1.09], scan: 0.12, vig: 0.28, bloom: 0.55, exp: 1.1 },
+  ps1: { sat: 1.08, con: 1.1, tint: [0.98, 1, 0.96], scan: 0.6, vig: 0.3, bloom: 0.18, exp: 1.14 },
+  sunset: { sat: 1.2, con: 1.04, tint: [1.09, 0.99, 0.9], scan: 0, vig: 0.24, bloom: 0.46, exp: 1.12 }
+};
+
+/* ============================================================
+   ПУБЛИЧНЫЙ ИНТЕРФЕЙС
+   ============================================================ */
+export const renderer3D = {
+  get ready() { return inited; },
+  get camera() { return cam; },
+  get canvas() { return gl ? gl.domElement : document.getElementById('threeCanvas'); },
+  get gl() { return gl; },
+  get scene() { return scene; },
+  get pedInst() { return pedInst; },
+  get armyInst() { return armyInst; },
+  get active() { return active; },
+
+  async ensureLoaded(onStep) {
+    if (inited) return true;
+    if (loading) return loading;
+    const step = (p, txt) => { try { onStep && onStep(p, txt); } catch (e) { /* ignore */ } };
+    loading = (async () => {
+      try {
+        step(0.08, 'Загрузка Three.js r160…');
+        await loadThree(onStep);
+        step(0.32, 'Создание WebGL-рендера…');
+        const canvas = document.getElementById('threeCanvas') || document.createElement('canvas');
+        if (!canvas.id) { canvas.id = 'threeCanvas'; document.body.appendChild(canvas); }
+        gl = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+        const pr = settings.quality === 'low' ? 0.75 : settings.quality === 'med' ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+        gl.setPixelRatio(pr);
+        gl.setSize(Math.max(2, window.innerWidth), Math.max(2, window.innerHeight));
+        gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+        gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12;
+        gl.outputColorSpace = THREE.SRGBColorSpace;
+        scene = new THREE.Scene();
+        cam = new THREE.PerspectiveCamera(60, Math.max(0.2, window.innerWidth / Math.max(1, window.innerHeight)), 0.1, 900);
+        step(0.42, 'Свет, тени, город…');
+        setupLights();
+        await loadAddons(onStep);
+        step(0.92, 'Строим город 18000×18000…');
+        inited = true;
+        rebuildCityInternal();
+        buildPlayerRig();
+        setupEffects();
+        applyStyle();
+        updateSky();
+        step(1, 'Готово!');
+        game.threeReady = true;
+        return true;
+      } catch (e) {
+        console.warn('[3D] init failed:', e && (e.stack || e.message || e));
+        loading = null; inited = false; game.threeReady = false;
+        try { if (gl && gl.domElement) gl.domElement.style.display = 'none'; } catch (e2) { /* ignore */ }
+        return false;
+      }
+    })();
+    return loading;
+  },
+  warm() { return this.ensureLoaded(); },
+
+  resize() {
+    if (!gl || !cam) return;
+    const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight);
+    const pr = settings.quality === 'low' ? 0.75 : settings.quality === 'med' ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    gl.setPixelRatio(pr); gl.setSize(w, h);
+    if (composer) { composer.setPixelRatio(pr); composer.setSize(w, h); }
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+  },
+
+  setActive(v) {
+    active = !!v;
+    if (gl && gl.domElement) gl.domElement.style.display = active ? 'block' : 'none';
+    if (active) this.resize();
+  },
+
+  applyStyle() {
+    const st = STYLE3D[settings.style] || STYLE3D.neon;
+    styleExpMul = st.exp / 1.12;
+    if (gradePass && gradePass.uniforms) {
+      const u = gradePass.uniforms;
+      if (u.uSat) u.uSat.value = st.sat;
+      if (u.uCon) u.uCon.value = st.con;
+      if (u.uTint && u.uTint.value) u.uTint.value.set(st.tint[0], st.tint[1], st.tint[2]);
+      if (u.uScan) u.uScan.value = st.scan;
+      if (u.uVig) u.uVig.value = st.vig;
+    }
+    if (bloomPass) bloomPass.strength = settings.quality === 'low' ? st.bloom * 0.6 : st.bloom;
+    if (gl) gl.toneMappingExposure = (getTimePhase() === 'night' ? 1.2 : 1.12) * styleExpMul;
+  },
+
+  rebuildCity() { if (inited) { rebuildCityInternal(); setupEffects(); applyStyle(); updateSky(); } },
+  rebuildPlayerRig() {
+    if (!inited) return;
+    if (playerRig) { scene.remove(playerRig); playerRig = null; rig = null; }
+    buildPlayerRig();
+  },
+  syncPedCapacity() { if (pedInst) pedInst.count = Math.min(peds.length, MAX_PEDS); },
+
+  render(dt) {
+    if (!inited || !active || !gl) return;
+    const step = Math.min(0.05, dt || 0.016);
+    animT += step; const t = animT;
+    this._skyT = (this._skyT || 0) + step;
+    if (this._skyT > 0.35) { this._skyT = 0; updateSky(); }
+    gl.toneMappingExposure = (getTimePhase() === 'night' ? 1.2 : 1.12) * styleExpMul;
+    updatePlayerRig(step, t);
+    updateVehicles(step, t);
+    updateCrowd(step, t);
+    updateFx(step, t);
+    syncCamera(step, t);
+    if (gradePass && gradePass.uniforms && gradePass.uniforms.uTime) gradePass.uniforms.uTime.value = t;
+    if (composer) composer.render(step); else gl.render(scene, cam);
+  },
+
+  dispose() {
+    for (const [, g] of vehGroups) { if (g.parent) g.parent.remove(g); }
+    vehGroups.clear();
+    if (gl) { try { gl.dispose(); } catch (e) { /* ignore */ } }
+    gl = null; scene = null; cam = null; composer = null; bloomPass = null; gradePass = null;
+    inited = false; loading = null; active = false; game.threeReady = false;
+  }
+};
